@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ganhos Motorista de App</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = { theme: { extend: {
+      fontFamily: { sans: ['Inter', 'sans-serif'] },
+      colors: { slatebrand: {
+        50:'rgb(var(--brand-50) / <alpha-value>)',100:'rgb(var(--brand-100) / <alpha-value>)',
+        200:'rgb(var(--brand-200) / <alpha-value>)',300:'rgb(var(--brand-300) / <alpha-value>)',
+        400:'rgb(var(--brand-400) / <alpha-value>)',500:'rgb(var(--brand-500) / <alpha-value>)',
+        600:'rgb(var(--brand-600) / <alpha-value>)',700:'rgb(var(--brand-700) / <alpha-value>)',
+        800:'rgb(var(--brand-800) / <alpha-value>)',900:'rgb(var(--brand-900) / <alpha-value>)'
+      } }
+    } } };
+  </script>
+  <style>
+    .tabs-scroll::-webkit-scrollbar { height: 5px; }
+    .tabs-scroll::-webkit-scrollbar-track { background: #e2e8f0; border-radius: 9999px; }
+    .tabs-scroll::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 9999px; }
+    @keyframes fadeInScale { from { opacity:0; transform:scale(.97) translateY(4px);} to { opacity:1; transform:scale(1) translateY(0);} }
+    .animate-fade-in { animation: fadeInScale .18s ease-out forwards; }
+    :root, :root[data-theme="azul"] { --brand-50:244 247 249;--brand-100:232 238 243;--brand-200:207 219 228;--brand-300:166 189 206;--brand-400:119 154 179;--brand-500:83 123 152;--brand-600:64 98 124;--brand-700:53 80 101;--brand-800:46 68 85;--brand-900:41 58 72; }
+    :root[data-theme="verde"] { --brand-50:236 253 245;--brand-100:209 250 229;--brand-200:167 243 208;--brand-300:110 231 183;--brand-400:52 211 153;--brand-500:16 185 129;--brand-600:5 150 105;--brand-700:4 120 87;--brand-800:6 95 70;--brand-900:6 78 59; }
+    :root[data-theme="turquesa"] { --brand-50:240 253 250;--brand-100:204 251 241;--brand-200:153 246 228;--brand-300:94 234 212;--brand-400:45 212 191;--brand-500:20 184 166;--brand-600:13 148 136;--brand-700:15 118 110;--brand-800:17 94 89;--brand-900:19 78 74; }
+    :root[data-theme="roxo"] { --brand-50:245 243 255;--brand-100:237 233 254;--brand-200:221 214 254;--brand-300:196 181 253;--brand-400:167 139 250;--brand-500:139 92 246;--brand-600:124 58 237;--brand-700:109 40 217;--brand-800:91 33 182;--brand-900:76 29 149; }
+    :root[data-theme="rosa"] { --brand-50:253 242 248;--brand-100:252 231 243;--brand-200:251 207 232;--brand-300:249 168 212;--brand-400:244 114 182;--brand-500:236 72 153;--brand-600:219 39 119;--brand-700:190 24 93;--brand-800:157 23 77;--brand-900:131 24 67; }
+    :root[data-theme="laranja"] { --brand-50:255 247 237;--brand-100:255 237 213;--brand-200:254 215 170;--brand-300:253 186 116;--brand-400:251 146 60;--brand-500:249 115 22;--brand-600:234 88 12;--brand-700:194 65 12;--brand-800:154 52 18;--brand-900:124 45 18; }
+    :root[data-theme="grafite"] { --brand-50:250 250 250;--brand-100:244 244 245;--brand-200:228 228 231;--brand-300:212 212 216;--brand-400:161 161 170;--brand-500:113 113 122;--brand-600:82 82 91;--brand-700:63 63 70;--brand-800:39 39 42;--brand-900:24 24 27; }
+    .big-check { width:1.35rem; height:1.35rem; accent-color: rgb(var(--brand-600)); cursor:pointer; flex:none; }
+  </style>
+  <script>
+    (function () {
+      var THEMES = ['azul','verde','turquesa','roxo','rosa','laranja','grafite'];
+      var saved = 'azul';
+      // Mesma chave dos outros apps: a cor escolhida vale em todos.
+      try { saved = localStorage.getItem('gestao_financeira_tema') || 'azul'; } catch (e) {}
+      if (THEMES.indexOf(saved) === -1) saved = 'azul';
+      document.documentElement.setAttribute('data-theme', saved);
+      window.setTheme = function (theme) {
+        if (THEMES.indexOf(theme) === -1) theme = 'azul';
+        document.documentElement.setAttribute('data-theme', theme);
+        try { localStorage.setItem('gestao_financeira_tema', theme); } catch (e) {}
+        document.querySelectorAll('.theme-select').forEach(function (sel) { sel.value = theme; });
+      };
+      document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('.theme-select').forEach(function (sel) { sel.value = saved; });
+      });
+    })();
+  </script>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <div id="loadingScreen" class="flex-1 flex items-center justify-center p-6">
+    <div class="text-center space-y-3">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-slatebrand-900 flex items-center justify-center">
+        <i data-lucide="car" class="w-6 h-6 text-sky-200"></i>
+      </div>
+      <p class="text-sm font-medium text-slate-600">Carregando seus ganhos…</p>
+    </div>
+  </div>
+
+  <div id="loginScreen" class="flex-1 hidden items-center justify-center p-6">
+    <div class="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-xl p-8 text-center animate-fade-in">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-slatebrand-900 flex items-center justify-center shadow-inner">
+        <i data-lucide="car" class="w-8 h-8 text-sky-200"></i>
+      </div>
+      <h1 class="mt-5 text-2xl font-bold tracking-tight text-slate-900">Ganhos Motorista de App</h1>
+      <p class="mt-2 text-sm leading-6 text-slate-500">Entre com sua conta Google para lançar os ganhos do dia, acompanhar o caixa líquido do mês e o consolidado do ano. Cada pessoa vê somente os próprios dados.</p>
+      <button onclick="signInWithGoogle()" id="loginButton"
+        class="mt-6 w-full inline-flex items-center justify-center gap-3 px-5 py-3 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-sm font-semibold text-slate-800 shadow-sm transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.66-.22-2.45H12v4.64h6.45a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.57-5.17 3.57-8.81z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.92l-3.88-3c-1.08.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.96H1.29v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.29 14.27A7.2 7.2 0 0 1 4.91 12c0-.79.14-1.56.38-2.27V6.63H1.29a12 12 0 0 0 0 10.74l4-3.1z"/><path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.58 1.8l3.44-3.44A11.98 11.98 0 0 0 12 0 12 12 0 0 0 1.29 6.63l4 3.1C6.23 6.88 8.88 4.77 12 4.77z"/></svg>
+        <span>Entrar com Google</span>
+      </button>
+      <p id="loginError" class="hidden mt-4 text-sm leading-6 text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-4 py-3"></p>
+      <label class="mt-5 inline-flex items-center gap-2 text-xs font-medium text-slate-500">
+        <i data-lucide="palette" class="w-4 h-4 text-slatebrand-600"></i><span>Tema de cores</span>
+        <select class="theme-select px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-slatebrand-500 cursor-pointer" onchange="setTheme(this.value)" aria-label="Tema de cores">
+          <option value="azul">Azul ardósia</option><option value="verde">Verde</option><option value="turquesa">Turquesa</option>
+          <option value="roxo">Roxo</option><option value="rosa">Rosa</option><option value="laranja">Laranja</option><option value="grafite">Grafite</option>
+        </select>
+      </label>
+      <p class="mt-5 text-xs leading-5 text-slate-400">Seus lançamentos ficam salvos na nuvem, separados por conta.</p>
+    </div>
+  </div>
+
+  <div id="appShell" class="hidden flex-col min-h-screen">
+    <header class="bg-slatebrand-900 text-white shadow-md sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-slatebrand-700 border border-slatebrand-500/40 flex items-center justify-center shadow-inner">
+            <i data-lucide="car" class="w-5 h-5 text-sky-200"></i>
+          </div>
+          <div>
+            <h1 id="appTitle" class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Ganhos Motorista de App</h1>
+            <p class="text-xs text-slate-300">Ganhos por dia, caixa líquido e vencimentos</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex items-center gap-2 pr-1" title="Conta conectada">
+            <img id="userPhoto" alt="" referrerpolicy="no-referrer" class="hidden w-8 h-8 rounded-full border border-slatebrand-500/50 object-cover" />
+            <span id="userName" class="text-xs font-medium text-slate-100 max-w-[150px] truncate"></span>
+          </div>
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slatebrand-800 text-slate-100 border border-slatebrand-600/50" title="Escolher o ano exibido">
+            <i data-lucide="calendar" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Ano</span>
+            <select id="yearSelect" class="bg-transparent text-slate-100 font-semibold focus:outline-none cursor-pointer [&>option]:text-slate-800" onchange="setSelectedYear(this.value)" aria-label="Ano exibido">
+              <option value="2025">2025</option><option value="2026">2026</option><option value="2027">2027</option>
+              <option value="2028">2028</option><option value="2029">2029</option><option value="2030">2030</option>
+              <option value="2031">2031</option><option value="2032">2032</option>
+            </select>
+          </label>
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slatebrand-800 text-slate-100 border border-slatebrand-600/50" title="Mudar a cor do tema">
+            <i data-lucide="palette" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Tema</span>
+            <select class="theme-select bg-transparent text-slate-100 font-semibold focus:outline-none cursor-pointer [&>option]:text-slate-800" onchange="setTheme(this.value)" aria-label="Tema de cores">
+              <option value="azul">Azul ardósia</option><option value="verde">Verde</option><option value="turquesa">Turquesa</option>
+              <option value="roxo">Roxo</option><option value="rosa">Rosa</option><option value="laranja">Laranja</option><option value="grafite">Grafite</option>
+            </select>
+          </label>
+          <button onclick="exportBackup()" title="Exportar backup em JSON"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-slatebrand-800 hover:bg-slatebrand-700 text-slate-100 border border-slatebrand-600/50 transition-colors cursor-pointer">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i><span class="hidden md:inline">Exportar</span>
+          </button>
+          <label title="Importar backup em JSON"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-slatebrand-800 hover:bg-slatebrand-700 text-slate-100 border border-slatebrand-600/50 transition-colors cursor-pointer">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i><span class="hidden md:inline">Importar</span>
+            <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" onchange="importBackup(event)" />
+          </label>
+          <button onclick="signOutUser()" title="Sair da conta"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-slatebrand-800 hover:bg-slatebrand-700 text-slate-100 border border-slatebrand-600/50 transition-colors cursor-pointer">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i><span>Sair</span>
+          </button>
+        </div>
+      </div>
+      <div class="bg-slatebrand-800 border-t border-slatebrand-700/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <nav id="tabsNav" class="flex items-center gap-1.5 overflow-x-auto tabs-scroll py-2" aria-label="Navegação por ano e meses"></nav>
+        </div>
+      </div>
+    </header>
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1">
+      <div id="appContent" class="animate-fade-in"></div>
+    </main>
+    <footer class="bg-white border-t border-slate-200 mt-auto">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+        <span>Dados salvos automaticamente na nuvem, na sua conta (<strong>Firebase</strong>).</span>
+        <span id="currentDateInfo"></span>
+      </div>
+    </footer>
+  </div>
+
+  <div id="modalOverlay" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[2px] z-50 hidden items-center justify-center p-4">
+    <div id="modalBox" class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg max-h-[92vh] overflow-y-auto animate-fade-in"></div>
+  </div>
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <script type="module">
+    // Mesmo projeto Firebase dos apps de gestão financeira e lista de compras.
+    // Estes valores identificam o projeto; não são senha. A proteção vem do
+    // login com Google e das regras em firestore.rules (documento driver/{uid}).
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
+    import {
+      getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect,
+      getRedirectResult, onAuthStateChanged, signOut
+    } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
+    import {
+      getFirestore, doc, onSnapshot, setDoc, serverTimestamp
+    } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey: 'AIzaSyA2By-7P2ZAEi6uxYcg91E8Pit1PpiPsg4',
+      authDomain: 'gestao-financeira-158c2.firebaseapp.com',
+      projectId: 'gestao-financeira-158c2',
+      storageBucket: 'gestao-financeira-158c2.firebasestorage.app',
+      messagingSenderId: '193501985680',
+      appId: '1:193501985680:web:234b4da2f4302313a7d115',
+      measurementId: 'G-YRXK97TFK3'
+    };
+
+    const firebaseApp = initializeApp(firebaseConfig);
+    const auth = getAuth(firebaseApp);
+    const db = getFirestore(firebaseApp);
+    const googleProvider = new GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+    const MIN_YEAR = 2025;
+    const MAX_YEAR = 2032;
+    const YEARS = Array.from({ length: MAX_YEAR - MIN_YEAR + 1 }, (_, i) => MIN_YEAR + i);
+    let selectedYear = Math.min(MAX_YEAR, Math.max(MIN_YEAR, new Date().getFullYear()));
+    const MONTHS = [
+      { id: 0, short: 'Jan', full: 'Janeiro' }, { id: 1, short: 'Fev', full: 'Fevereiro' },
+      { id: 2, short: 'Mar', full: 'Março' }, { id: 3, short: 'Abr', full: 'Abril' },
+      { id: 4, short: 'Mai', full: 'Maio' }, { id: 5, short: 'Jun', full: 'Junho' },
+      { id: 6, short: 'Jul', full: 'Julho' }, { id: 7, short: 'Ago', full: 'Agosto' },
+      { id: 8, short: 'Set', full: 'Setembro' }, { id: 9, short: 'Out', full: 'Outubro' },
+      { id: 10, short: 'Nov', full: 'Novembro' }, { id: 11, short: 'Dez', full: 'Dezembro' }
+    ];
+
+    // Estado: days = lançamentos por dia; bills = vencimentos.
+    // day: { id, date, km, hours, uber, app99, indriver, particular, gorjeta,
+    //        investimento, aposentadoria, despesas, custos, combustivel,
+    //        descricaoDespesa, descricaoCustos }  (dízimo e total são calculados)
+    // bill: { id, dueDate, description, amount, paid }
+    let state = { days: [], bills: [] };
+    let activeTab = new Date().getMonth(); // abre no mês atual; 'ano' = consolidado
+    let currentUser = null;
+    let unsubscribeDoc = null;
+    let saveTimer = null;
+    let applyingRemoteState = false;
+    let lastRemoteJson = '';
+    let confirmAction = null;
+    let pendingImport = null;
+    let defaultTouched = { investimento: false, aposentadoria: false };
+
+    // ---------- Utilitários ----------
+    function generateId() {
+      return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).substring(2, 8);
+    }
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+        .replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+    }
+    function num(v) {
+      const n = Number(String(v ?? '').replace(',', '.'));
+      return Number.isFinite(n) ? n : 0;
+    }
+    function round2(v) { return Math.round((Number(v) || 0) * 100) / 100; }
+    function formatCurrency(value) {
+      return (Number(value) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+    function formatKm(value) {
+      return (Number(value) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' km';
+    }
+    function getDaysInMonth(year, monthIndex) { return new Date(year, monthIndex + 1, 0).getDate(); }
+    function buildDateString(year, monthIndex, day) {
+      const clamped = Math.min(Math.max(1, Number(day) || 1), getDaysInMonth(year, monthIndex));
+      return year + '-' + String(monthIndex + 1).padStart(2, '0') + '-' + String(clamped).padStart(2, '0');
+    }
+    function formatDateBR(iso) {
+      if (!iso || !String(iso).includes('-')) return iso || '';
+      const p = String(iso).split('-');
+      return p[2] + '/' + p[1] + '/' + p[0];
+    }
+    function getTodayISO() {
+      const now = new Date();
+      return buildDateString(now.getFullYear(), now.getMonth(), now.getDate());
+    }
+    function getMonthFromISO(iso) { return iso ? parseInt(String(iso).split('-')[1], 10) - 1 : -1; }
+    function getYearFromISO(iso) { return iso ? parseInt(String(iso).split('-')[0], 10) || -1 : -1; }
+    function isValidISODate(iso) { return /^\d{4}-\d{2}-\d{2}$/.test(String(iso || '')); }
+    function refreshIcons() { if (window.lucide) lucide.createIcons(); }
+
+    // Horas aceitas: "12:53", "5", "10,5" ou número decimal. Retorna horas decimais.
+    function parseHours(value) {
+      if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+      const s = String(value || '').trim();
+      if (!s) return 0;
+      if (s.includes(':')) {
+        const parts = s.split(':');
+        const h = parseInt(parts[0], 10) || 0;
+        const m = parseInt(parts[1], 10) || 0;
+        return h + m / 60;
+      }
+      return num(s);
+    }
+    function formatHours(decimal) {
+      const totalMin = Math.round((Number(decimal) || 0) * 60);
+      const h = Math.floor(totalMin / 60);
+      const m = totalMin % 60;
+      return h + ':' + String(m).padStart(2, '0');
+    }
+
+    // ---------- Regras de cálculo (planilha do Johnny) ----------
+    // === CALC START ===
+    function grossApps(d) { return num(d.uber) + num(d.app99) + num(d.indriver) + num(d.particular); }
+    function grossWithTips(d) { return grossApps(d) + num(d.gorjeta); }
+    function dizimoOf(d) { return round2(grossWithTips(d) * 0.10); }
+    function netOf(d) {
+      // Gorjeta e custos ficam FORA do total líquido, como na planilha.
+      // O dízimo entra sem arredondar antes (só o resultado final arredonda),
+      // para bater centavo a centavo com a planilha.
+      return round2(grossApps(d) - num(d.investimento) - num(d.aposentadoria)
+        - num(d.despesas) - num(d.combustivel) - grossWithTips(d) * 0.10);
+    }
+    function workedDay(d) { return num(d.km) > 0 || grossWithTips(d) > 0; }
+    function defaultInvestimento(d) { return workedDay(d) ? 20 : 10; }
+    function defaultAposentadoria(d) { return workedDay(d) ? 15 : 7.5; }
+
+    function summarize(days) {
+      const t = {
+        count: days.length, worked: 0, km: 0, hours: 0,
+        uber: 0, app99: 0, indriver: 0, particular: 0, gorjeta: 0,
+        grossApps: 0, grossWithTips: 0, investimento: 0, aposentadoria: 0,
+        despesas: 0, custos: 0, combustivel: 0, dizimo: 0, net: 0
+      };
+      for (const d of days) {
+        if (workedDay(d)) t.worked++;
+        t.km += num(d.km);
+        t.hours += parseHours(d.hours);
+        t.uber += num(d.uber); t.app99 += num(d.app99);
+        t.indriver += num(d.indriver); t.particular += num(d.particular);
+        t.gorjeta += num(d.gorjeta);
+        t.investimento += num(d.investimento);
+        t.aposentadoria += num(d.aposentadoria);
+        t.despesas += num(d.despesas); t.custos += num(d.custos);
+        t.combustivel += num(d.combustivel);
+        t.dizimo += dizimoOf(d);
+        t.net += netOf(d);
+      }
+      t.grossApps = t.uber + t.app99 + t.indriver + t.particular;
+      t.grossWithTips = t.grossApps + t.gorjeta;
+      t.passivos = t.despesas + t.custos;
+      t.avgNetWorkedDay = t.worked ? t.net / t.worked : 0;
+      t.avgNetHour = t.hours ? t.net / t.hours : 0;
+      t.avgGrossHour = t.hours ? t.grossWithTips / t.hours : 0;
+      t.netPerKm = t.km ? t.net / t.km : 0;
+      return t;
+    }
+    function summarizeBills(bills) {
+      let total = 0, paid = 0, pending = 0;
+      for (const b of bills) {
+        const v = num(b.amount);
+        total += v;
+        if (b.paid) paid += v; else pending += v;
+      }
+      return { count: bills.length, total, paid, pending };
+    }
+    // === CALC END ===
+
+    function daysForMonth(year, monthIndex) {
+      return state.days
+        .filter(d => getYearFromISO(d.date) === year && getMonthFromISO(d.date) === monthIndex)
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    }
+    function daysForYear(year) {
+      return state.days.filter(d => getYearFromISO(d.date) === year);
+    }
+    function billsForMonth(year, monthIndex) {
+      return state.bills
+        .filter(b => getYearFromISO(b.dueDate) === year && getMonthFromISO(b.dueDate) === monthIndex)
+        .sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
+    }
+
+    // ---------- Persistência (Firestore driver/{uid}) ----------
+    function sanitizeDay(d) {
+      return {
+        id: String(d.id || generateId()),
+        date: isValidISODate(d.date) ? d.date : getTodayISO(),
+        km: num(d.km), hours: String(d.hours ?? ''),
+        uber: num(d.uber), app99: num(d.app99), indriver: num(d.indriver),
+        particular: num(d.particular), gorjeta: num(d.gorjeta),
+        investimento: num(d.investimento), aposentadoria: num(d.aposentadoria),
+        despesas: num(d.despesas), custos: num(d.custos), combustivel: num(d.combustivel),
+        descricaoDespesa: String(d.descricaoDespesa || ''),
+        descricaoCustos: String(d.descricaoCustos || '')
+      };
+    }
+    function sanitizeBill(b) {
+      return {
+        id: String(b.id || generateId()),
+        dueDate: isValidISODate(b.dueDate) ? b.dueDate : getTodayISO(),
+        description: String(b.description || ''),
+        amount: num(b.amount),
+        paid: !!b.paid
+      };
+    }
+    function sanitizeState(data) {
+      return {
+        days: Array.isArray(data && data.days)
+          ? data.days.filter(d => d && typeof d === 'object').map(sanitizeDay) : [],
+        bills: Array.isArray(data && data.bills)
+          ? data.bills.filter(b => b && typeof b === 'object').map(sanitizeBill) : []
+      };
+    }
+    function saveState() {
+      if (!currentUser || applyingRemoteState) return;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(async () => {
+        try {
+          const payload = sanitizeState(state);
+          lastRemoteJson = JSON.stringify(payload);
+          await setDoc(doc(db, 'driver', currentUser.uid), {
+            ...payload, updatedAt: serverTimestamp()
+          }, { merge: true });
+        } catch (err) {
+          console.error('Erro ao salvar no Firestore:', err);
+          showToast(friendlyFirebaseError(err, 'Não foi possível salvar seus dados na nuvem.'), 'error');
+        }
+      }, 450);
+    }
+    function startUserSync(user) {
+      if (unsubscribeDoc) unsubscribeDoc();
+      setScreen('loading');
+      const ref = doc(db, 'driver', user.uid);
+      unsubscribeDoc = onSnapshot(ref, async (snapshot) => {
+        if (!snapshot.exists()) {
+          try {
+            await setDoc(ref, { days: [], bills: [], createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+          } catch (err) {
+            console.error('Erro ao criar documento do motorista:', err);
+            setScreen('login');
+            showLoginError(friendlyFirebaseError(err, 'Não foi possível preparar seus dados. Tente novamente.'));
+          }
+          return;
+        }
+        const remote = sanitizeState(snapshot.data());
+        const remoteJson = JSON.stringify(remote);
+        if (remoteJson !== lastRemoteJson) {
+          applyingRemoteState = true;
+          state = remote;
+          lastRemoteJson = remoteJson;
+          renderTabs();
+          renderContent();
+          applyingRemoteState = false;
+        }
+        renderUser(user);
+        setScreen('app');
+      }, (err) => {
+        console.error('Erro ao acompanhar dados no Firestore:', err);
+        setScreen('login');
+        showLoginError(friendlyFirebaseError(err, 'Não foi possível carregar seus dados. Tente novamente.'));
+      });
+    }
+
+    // ---------- Toast / modal ----------
+    function showToast(message, type) {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = 'pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium animate-fade-in ' +
+        (type === 'error' ? 'bg-rose-600 text-white' : 'bg-slatebrand-900 text-white');
+      el.textContent = message;
+      box.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+    const inputCls = 'w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-slatebrand-500';
+    function field(label, control) {
+      return '<label class="block"><span class="block text-xs font-semibold text-slate-600 mb-1.5">' + label + '</span>' + control + '</label>';
+    }
+    function modalHeader(title) {
+      return '<div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 sticky top-0 bg-white z-10">' +
+        '<h2 class="text-base font-bold text-slate-900">' + escapeHtml(title) + '</h2>' +
+        '<button type="button" onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer" aria-label="Fechar"><i data-lucide="x" class="w-5 h-5"></i></button></div>';
+    }
+    function modalFooter(confirmLabel) {
+      return '<div class="flex gap-2 px-5 py-4 bg-slate-50 border-t border-slate-100">' +
+        '<button type="button" onclick="closeModal()" class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold hover:bg-slate-50 cursor-pointer">Cancelar</button>' +
+        '<button type="submit" class="flex-1 px-4 py-2.5 rounded-xl bg-slatebrand-700 hover:bg-slatebrand-800 text-white text-sm font-semibold cursor-pointer">' + escapeHtml(confirmLabel) + '</button></div>';
+    }
+    function openModal(html, wide) {
+      const overlay = document.getElementById('modalOverlay');
+      const box = document.getElementById('modalBox');
+      box.className = 'bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-h-[92vh] overflow-y-auto animate-fade-in ' + (wide ? 'max-w-2xl' : 'max-w-lg');
+      box.innerHTML = html;
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+      refreshIcons();
+    }
+    function closeModal() {
+      const overlay = document.getElementById('modalOverlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+      confirmAction = null;
+      pendingImport = null;
+    }
+    function openConfirm(title, message, action) {
+      confirmAction = action;
+      openModal(
+        modalHeader(title) +
+        '<div class="p-5"><p class="text-sm leading-6 text-slate-600">' + escapeHtml(message) + '</p></div>' +
+        '<div class="flex gap-2 px-5 py-4 bg-slate-50 border-t border-slate-100">' +
+        '<button type="button" onclick="closeModal()" class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold hover:bg-slate-50 cursor-pointer">Cancelar</button>' +
+        '<button type="button" onclick="runConfirm()" class="flex-1 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold cursor-pointer">Confirmar</button></div>'
+      );
+    }
+    function runConfirm() {
+      const action = confirmAction;
+      const imported = pendingImport;
+      closeModal();
+      if (action) action(imported);
+    }
+
+    // ---------- Navegação ----------
+    function setSelectedYear(year) {
+      const y = parseInt(year, 10);
+      if (!YEARS.includes(y)) return;
+      selectedYear = y;
+      updateYearUI();
+      renderTabs();
+      renderContent();
+    }
+    function updateYearUI() {
+      const sel = document.getElementById('yearSelect');
+      if (sel) sel.value = String(selectedYear);
+      document.title = 'Ganhos Motorista de App ' + selectedYear;
+    }
+    function switchTab(tab) {
+      activeTab = tab;
+      renderTabs();
+      renderContent();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function renderTabs() {
+      const nav = document.getElementById('tabsNav');
+      if (!nav) return;
+      const tabCls = (active) => 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm whitespace-nowrap transition-all cursor-pointer ' +
+        (active ? 'bg-white text-slatebrand-900 font-semibold shadow-sm' : 'text-slate-200 hover:bg-slatebrand-700/70 hover:text-white font-medium');
+      let html = '<button onclick="switchTab(\'ano\')" class="' + tabCls(activeTab === 'ano') + '">' +
+        '<i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>Ano ' + selectedYear + '</span></button>' +
+        '<div class="w-px h-5 bg-slatebrand-600/60 mx-1 shrink-0"></div>';
+      for (const m of MONTHS) {
+        const has = daysForMonth(selectedYear, m.id).length > 0;
+        html += '<button onclick="switchTab(' + m.id + ')" class="' + tabCls(activeTab === m.id) + '">' +
+          '<span>' + m.short + '</span>' +
+          (has ? '<span class="w-1.5 h-1.5 rounded-full ' + (activeTab === m.id ? 'bg-slatebrand-600' : 'bg-emerald-400') + '"></span>' : '') +
+          '</button>';
+      }
+      nav.innerHTML = html;
+      refreshIcons();
+    }
+    function renderContent() {
+      const container = document.getElementById('appContent');
+      container.innerHTML = activeTab === 'ano' ? buildYearView() : buildMonthView(activeTab);
+      refreshIcons();
+    }
+
+    function summaryCard(label, value, sub, icon, accent) {
+      return '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">' +
+        '<p class="text-[11px] font-bold uppercase tracking-wide text-slate-500 flex items-center gap-1.5">' +
+        '<i data-lucide="' + icon + '" class="w-3.5 h-3.5 text-slatebrand-600"></i>' + label + '</p>' +
+        '<p class="mt-1.5 text-xl font-bold ' + (accent || 'text-slate-900') + '">' + value + '</p>' +
+        (sub ? '<p class="mt-1 text-[11px] leading-4 text-slate-500">' + sub + '</p>' : '') +
+        '</div>';
+    }
+    function moneyCell(v, cls) {
+      return '<td class="px-3 py-2.5 text-sm text-right whitespace-nowrap ' + (cls || 'text-slate-700') + '">' + formatCurrency(v) + '</td>';
+    }
+
+    // ---------- Aba Ano (consolidado) ----------
+    function buildYearView() {
+      const yearDays = daysForYear(selectedYear);
+      const t = summarize(yearDays);
+      const monthSummaries = MONTHS.map(m => ({ month: m, s: summarize(daysForMonth(selectedYear, m.id)) }));
+      const activeMonths = monthSummaries.filter(x => x.s.count > 0);
+      const monthlyAvg = activeMonths.length ? t.net / activeMonths.length : 0;
+      let best = null;
+      for (const x of activeMonths) if (!best || x.s.net > best.s.net) best = x;
+
+      const rows = monthSummaries.map(({ month, s }) => {
+        const empty = s.count === 0;
+        const rowCls = empty ? 'text-slate-400' : 'hover:bg-slate-50/80';
+        return '<tr class="border-b border-slate-100 last:border-b-0 ' + rowCls + '">' +
+          '<td class="px-3 py-2.5 whitespace-nowrap"><button onclick="switchTab(' + month.id + ')" class="text-sm font-semibold text-slatebrand-700 hover:text-slatebrand-900 hover:underline cursor-pointer">' + month.full + '</button></td>' +
+          '<td class="px-3 py-2.5 text-sm text-center">' + (empty ? '—' : s.worked) + '</td>' +
+          '<td class="px-3 py-2.5 text-sm text-right whitespace-nowrap">' + (empty ? '—' : formatKm(s.km)) + '</td>' +
+          '<td class="px-3 py-2.5 text-sm text-center whitespace-nowrap">' + (empty ? '—' : formatHours(s.hours)) + '</td>' +
+          moneyCell(s.uber) + moneyCell(s.app99) + moneyCell(s.indriver) + moneyCell(s.particular) + moneyCell(s.gorjeta) +
+          moneyCell(s.grossWithTips, 'font-semibold text-slate-800') +
+          moneyCell(s.combustivel) + moneyCell(s.dizimo) +
+          moneyCell(s.net, 'font-bold ' + (s.net < 0 ? 'text-rose-700' : 'text-emerald-700')) +
+          moneyCell(s.avgNetWorkedDay) +
+          '</tr>';
+      }).join('');
+
+      return '<div class="space-y-5">' +
+        '<div class="flex flex-wrap items-center justify-between gap-3">' +
+          '<div><h2 class="text-xl font-bold text-slate-900">Consolidado de ' + selectedYear + '</h2>' +
+          '<p class="text-xs text-slate-500 mt-0.5">Toque num mês para ver e lançar os dias dele.</p></div>' +
+          '<button onclick="openDayModal()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slatebrand-700 hover:bg-slatebrand-800 text-white text-sm font-semibold cursor-pointer"><i data-lucide="plus" class="w-4 h-4"></i>Lançar dia</button>' +
+        '</div>' +
+        '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">' +
+          summaryCard('Caixa líquido do ano', formatCurrency(t.net), t.count + ' dia(s) lançado(s) · ' + t.worked + ' trabalhado(s)', 'wallet', t.net < 0 ? 'text-rose-700' : 'text-emerald-700') +
+          summaryCard('Ganho bruto (apps + gorjeta)', formatCurrency(t.grossWithTips), 'Uber ' + formatCurrency(t.uber) + ' · 99 ' + formatCurrency(t.app99) + '<br>inDriver ' + formatCurrency(t.indriver) + ' · Particular ' + formatCurrency(t.particular) + ' · Gorjeta ' + formatCurrency(t.gorjeta), 'trending-up') +
+          summaryCard('Km e horas no ano', formatKm(t.km), formatHours(t.hours) + ' trabalhadas · ' + formatCurrency(t.avgNetHour) + '/hora líquida', 'route') +
+          summaryCard('Média mensal de caixa', formatCurrency(monthlyAvg), activeMonths.length ? 'Em ' + activeMonths.length + ' mês(es) com lançamento' + (best ? '<br>Melhor mês: <strong>' + best.month.full + '</strong> (' + formatCurrency(best.s.net) + ')' : '') : 'Nenhum lançamento neste ano ainda', 'calendar') +
+        '</div>' +
+        '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">' +
+          summaryCard('Combustível no ano', formatCurrency(t.combustivel), '', 'fuel') +
+          summaryCard('Dízimo no ano', formatCurrency(t.dizimo), '10% do ganho bruto com gorjeta', 'hand-coins') +
+          summaryCard('Investimento + aposentadoria', formatCurrency(t.investimento + t.aposentadoria), 'Investimento ' + formatCurrency(t.investimento) + '<br>Aposentadoria ' + formatCurrency(t.aposentadoria), 'piggy-bank') +
+          summaryCard('Despesas + custos (passivos)', formatCurrency(t.passivos), 'Despesas ' + formatCurrency(t.despesas) + '<br>Custos ' + formatCurrency(t.custos), 'receipt') +
+        '</div>' +
+        '<section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
+          '<h3 class="px-5 py-4 font-bold text-slate-900 border-b border-slate-100">Mês a mês em ' + selectedYear + '</h3>' +
+          '<div class="overflow-x-auto"><table class="min-w-[1180px] w-full">' +
+            '<thead><tr class="bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-500">' +
+              '<th class="px-3 py-2.5">Mês</th><th class="px-3 py-2.5 text-center">Dias trab.</th>' +
+              '<th class="px-3 py-2.5 text-right">Km</th><th class="px-3 py-2.5 text-center">Horas</th>' +
+              '<th class="px-3 py-2.5 text-right">Uber</th><th class="px-3 py-2.5 text-right">99</th>' +
+              '<th class="px-3 py-2.5 text-right">inDriver</th><th class="px-3 py-2.5 text-right">Particular</th>' +
+              '<th class="px-3 py-2.5 text-right">Gorjeta</th><th class="px-3 py-2.5 text-right">Bruto</th>' +
+              '<th class="px-3 py-2.5 text-right">Combustível</th><th class="px-3 py-2.5 text-right">Dízimo</th>' +
+              '<th class="px-3 py-2.5 text-right">Caixa líquido</th><th class="px-3 py-2.5 text-right">Média/dia trab.</th>' +
+            '</tr></thead><tbody>' + rows + '</tbody>' +
+            '<tfoot><tr class="bg-slatebrand-50 font-bold border-t border-slatebrand-100">' +
+              '<td class="px-3 py-3 text-sm text-slate-900">Total do ano</td>' +
+              '<td class="px-3 py-3 text-sm text-center">' + t.worked + '</td>' +
+              '<td class="px-3 py-3 text-sm text-right whitespace-nowrap">' + formatKm(t.km) + '</td>' +
+              '<td class="px-3 py-3 text-sm text-center">' + formatHours(t.hours) + '</td>' +
+              moneyCell(t.uber, 'font-bold') + moneyCell(t.app99, 'font-bold') + moneyCell(t.indriver, 'font-bold') +
+              moneyCell(t.particular, 'font-bold') + moneyCell(t.gorjeta, 'font-bold') +
+              moneyCell(t.grossWithTips, 'font-bold') + moneyCell(t.combustivel, 'font-bold') + moneyCell(t.dizimo, 'font-bold') +
+              moneyCell(t.net, 'font-bold ' + (t.net < 0 ? 'text-rose-700' : 'text-emerald-700')) +
+              moneyCell(t.avgNetWorkedDay, 'font-bold') +
+            '</tr></tfoot></table></div>' +
+        '</section>' +
+      '</div>';
+    }
+
+    // ---------- Aba do mês ----------
+    function buildMonthView(monthIndex) {
+      const m = MONTHS[monthIndex];
+      const days = daysForMonth(selectedYear, monthIndex);
+      const t = summarize(days);
+      const bills = billsForMonth(selectedYear, monthIndex);
+      const bt = summarizeBills(bills);
+
+      const dayRows = days.length ? days.map(d => {
+        const net = netOf(d);
+        const desc = [d.descricaoDespesa, d.descricaoCustos].filter(Boolean).join(' · ');
+        return '<tr class="border-b border-slate-100 last:border-b-0 hover:bg-slate-50/80">' +
+          '<td class="px-3 py-2.5 text-sm font-semibold text-slate-800 whitespace-nowrap">' + formatDateBR(d.date) + '</td>' +
+          '<td class="px-3 py-2.5 text-sm text-right whitespace-nowrap">' + formatKm(d.km) + '</td>' +
+          '<td class="px-3 py-2.5 text-sm text-center whitespace-nowrap">' + (parseHours(d.hours) ? formatHours(parseHours(d.hours)) : '—') + '</td>' +
+          moneyCell(d.uber) + moneyCell(d.app99) + moneyCell(d.indriver) + moneyCell(d.particular) + moneyCell(d.gorjeta) +
+          moneyCell(d.investimento) + moneyCell(d.aposentadoria) + moneyCell(d.despesas) + moneyCell(d.custos) +
+          moneyCell(d.combustivel) + moneyCell(dizimoOf(d)) +
+          moneyCell(net, 'font-bold ' + (net < 0 ? 'text-rose-700' : 'text-emerald-700')) +
+          '<td class="px-3 py-2.5 text-xs text-slate-500 min-w-[140px]">' + escapeHtml(desc || '—') + '</td>' +
+          '<td class="px-3 py-2.5 whitespace-nowrap text-right">' +
+            '<button onclick="openDayModal(\'' + d.id + '\')" class="p-1.5 rounded-lg hover:bg-slate-200/70 text-slate-600 cursor-pointer" aria-label="Editar dia"><i data-lucide="pencil" class="w-4 h-4"></i></button>' +
+            '<button onclick="deleteDay(\'' + d.id + '\')" class="p-1.5 rounded-lg hover:bg-rose-50 text-slate-600 hover:text-rose-600 cursor-pointer" aria-label="Excluir dia"><i data-lucide="trash-2" class="w-4 h-4"></i></button>' +
+          '</td></tr>';
+      }).join('') : '<tr><td colspan="17" class="px-4 py-8 text-center text-sm text-slate-500">Nenhum dia lançado em ' + m.full + ' de ' + selectedYear + ' ainda. Toque em <strong>Lançar dia</strong> para começar.</td></tr>';
+
+      const billRows = bills.length ? bills.map(b => {
+        const overdue = !b.paid && b.dueDate < getTodayISO();
+        return '<tr class="border-b border-slate-100 last:border-b-0 hover:bg-slate-50/80">' +
+          '<td class="px-3 py-2.5 text-sm whitespace-nowrap ' + (overdue ? 'text-rose-700 font-semibold' : 'text-slate-700') + '">' + formatDateBR(b.dueDate) + '</td>' +
+          '<td class="px-3 py-2.5 text-sm font-medium text-slate-800">' + escapeHtml(b.description) + '</td>' +
+          moneyCell(b.amount, 'font-semibold text-slate-800') +
+          '<td class="px-3 py-2.5 text-center whitespace-nowrap">' +
+            '<label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold ' + (b.paid ? 'text-emerald-700' : overdue ? 'text-rose-700' : 'text-slate-500') + '">' +
+            '<input type="checkbox" class="big-check" ' + (b.paid ? 'checked ' : '') + 'onchange="toggleBillPaid(\'' + b.id + '\')" aria-label="Marcar como pago" />' +
+            (b.paid ? 'Pago' : overdue ? 'Vencido' : 'Pendente') + '</label></td>' +
+          '<td class="px-3 py-2.5 whitespace-nowrap text-right">' +
+            '<button onclick="openBillModal(\'' + b.id + '\')" class="p-1.5 rounded-lg hover:bg-slate-200/70 text-slate-600 cursor-pointer" aria-label="Editar vencimento"><i data-lucide="pencil" class="w-4 h-4"></i></button>' +
+            '<button onclick="deleteBill(\'' + b.id + '\')" class="p-1.5 rounded-lg hover:bg-rose-50 text-slate-600 hover:text-rose-600 cursor-pointer" aria-label="Excluir vencimento"><i data-lucide="trash-2" class="w-4 h-4"></i></button>' +
+          '</td></tr>';
+      }).join('') : '<tr><td colspan="5" class="px-4 py-8 text-center text-sm text-slate-500">Nenhum vencimento lançado neste mês.</td></tr>';
+
+      return '<div class="space-y-5">' +
+        '<div class="flex flex-wrap items-center justify-between gap-3">' +
+          '<div><h2 class="text-xl font-bold text-slate-900">' + m.full + ' de ' + selectedYear + '</h2>' +
+          '<p class="text-xs text-slate-500 mt-0.5">' + t.count + ' dia(s) lançado(s) · ' + t.worked + ' trabalhado(s)</p></div>' +
+          '<button onclick="openDayModal()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slatebrand-700 hover:bg-slatebrand-800 text-white text-sm font-semibold cursor-pointer"><i data-lucide="plus" class="w-4 h-4"></i>Lançar dia</button>' +
+        '</div>' +
+        '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">' +
+          summaryCard('Caixa líquido do mês', formatCurrency(t.net), 'Soma do total líquido de cada dia', 'wallet', t.net < 0 ? 'text-rose-700' : 'text-emerald-700') +
+          summaryCard('Ganho bruto (apps + gorjeta)', formatCurrency(t.grossWithTips), 'Uber ' + formatCurrency(t.uber) + ' · 99 ' + formatCurrency(t.app99) + '<br>inDriver ' + formatCurrency(t.indriver) + ' · Particular ' + formatCurrency(t.particular) + ' · Gorjeta ' + formatCurrency(t.gorjeta), 'trending-up') +
+          summaryCard('Km e horas', formatKm(t.km), formatHours(t.hours) + ' trabalhadas', 'route') +
+          summaryCard('Médias líquidas', formatCurrency(t.avgNetWorkedDay) + '<span class="text-xs font-semibold text-slate-500"> /dia trab.</span>', formatCurrency(t.avgNetHour) + ' por hora · ' + formatCurrency(t.netPerKm) + ' por km', 'gauge') +
+        '</div>' +
+        '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">' +
+          summaryCard('Combustível', formatCurrency(t.combustivel), '', 'fuel') +
+          summaryCard('Dízimo', formatCurrency(t.dizimo), '10% do bruto com gorjeta', 'hand-coins') +
+          summaryCard('Investimento + aposentadoria', formatCurrency(t.investimento + t.aposentadoria), 'Investimento ' + formatCurrency(t.investimento) + '<br>Aposentadoria ' + formatCurrency(t.aposentadoria), 'piggy-bank') +
+          summaryCard('Total passivos', formatCurrency(t.passivos), 'Despesas ' + formatCurrency(t.despesas) + '<br>Custos ' + formatCurrency(t.custos), 'receipt') +
+        '</div>' +
+        '<section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
+          '<h3 class="px-5 py-4 font-bold text-slate-900 border-b border-slate-100">Dias lançados</h3>' +
+          '<div class="overflow-x-auto"><table class="min-w-[1420px] w-full">' +
+            '<thead><tr class="bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-500">' +
+              '<th class="px-3 py-2.5">Data</th><th class="px-3 py-2.5 text-right">Km</th><th class="px-3 py-2.5 text-center">Horas</th>' +
+              '<th class="px-3 py-2.5 text-right">Uber</th><th class="px-3 py-2.5 text-right">99</th>' +
+              '<th class="px-3 py-2.5 text-right">inDriver</th><th class="px-3 py-2.5 text-right">Particular</th>' +
+              '<th class="px-3 py-2.5 text-right">Gorjeta</th><th class="px-3 py-2.5 text-right">Investimento</th>' +
+              '<th class="px-3 py-2.5 text-right">Aposentadoria</th><th class="px-3 py-2.5 text-right">Despesas</th>' +
+              '<th class="px-3 py-2.5 text-right">Custos</th><th class="px-3 py-2.5 text-right">Combustível</th>' +
+              '<th class="px-3 py-2.5 text-right">Dízimo</th><th class="px-3 py-2.5 text-right">Total líquido</th>' +
+              '<th class="px-3 py-2.5">Descrições</th><th class="px-3 py-2.5"></th>' +
+            '</tr></thead><tbody>' + dayRows + '</tbody>' +
+            (days.length ? '<tfoot><tr class="bg-slatebrand-50 font-bold border-t border-slatebrand-100">' +
+              '<td class="px-3 py-3 text-sm text-slate-900">Total do mês</td>' +
+              '<td class="px-3 py-3 text-sm text-right whitespace-nowrap">' + formatKm(t.km) + '</td>' +
+              '<td class="px-3 py-3 text-sm text-center">' + formatHours(t.hours) + '</td>' +
+              moneyCell(t.uber, 'font-bold') + moneyCell(t.app99, 'font-bold') + moneyCell(t.indriver, 'font-bold') +
+              moneyCell(t.particular, 'font-bold') + moneyCell(t.gorjeta, 'font-bold') +
+              moneyCell(t.investimento, 'font-bold') + moneyCell(t.aposentadoria, 'font-bold') +
+              moneyCell(t.despesas, 'font-bold') + moneyCell(t.custos, 'font-bold') +
+              moneyCell(t.combustivel, 'font-bold') + moneyCell(t.dizimo, 'font-bold') +
+              moneyCell(t.net, 'font-bold ' + (t.net < 0 ? 'text-rose-700' : 'text-emerald-700')) +
+              '<td></td><td></td></tr></tfoot>' : '') +
+          '</table></div>' +
+          '<p class="px-5 py-3 text-[11px] leading-4 text-slate-400 border-t border-slate-100">Total líquido do dia = Uber + 99 + inDriver + Particular − investimento − aposentadoria − despesas − combustível − dízimo. Gorjeta e custos ficam fora, como na planilha.</p>' +
+        '</section>' +
+        '<section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
+          '<div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-100">' +
+            '<h3 class="font-bold text-slate-900">Controle de vencimentos</h3>' +
+            '<button onclick="openBillModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slatebrand-700 hover:bg-slatebrand-800 text-white text-sm font-semibold cursor-pointer"><i data-lucide="plus" class="w-4 h-4"></i>Adicionar vencimento</button>' +
+          '</div>' +
+          '<div class="grid grid-cols-3 divide-x divide-slate-100 border-b border-slate-100 text-center">' +
+            '<div class="py-3 px-2"><p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Total</p><p class="mt-0.5 font-bold text-slate-900">' + formatCurrency(bt.total) + '</p></div>' +
+            '<div class="py-3 px-2"><p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Pago</p><p class="mt-0.5 font-bold text-emerald-700">' + formatCurrency(bt.paid) + '</p></div>' +
+            '<div class="py-3 px-2"><p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Pendente</p><p class="mt-0.5 font-bold ' + (bt.pending > 0 ? 'text-amber-700' : 'text-slate-900') + '">' + formatCurrency(bt.pending) + '</p></div>' +
+          '</div>' +
+          '<div class="overflow-x-auto"><table class="min-w-[640px] w-full">' +
+            '<thead><tr class="bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-500">' +
+              '<th class="px-3 py-2.5">Vencimento</th><th class="px-3 py-2.5">Descrição</th>' +
+              '<th class="px-3 py-2.5 text-right">Valor</th><th class="px-3 py-2.5 text-center">Status</th><th class="px-3 py-2.5"></th>' +
+            '</tr></thead><tbody>' + billRows + '</tbody></table></div>' +
+        '</section>' +
+      '</div>';
+    }
+
+    // ---------- Formulário do dia ----------
+    function moneyInput(id, label, value, oninput) {
+      return field(label, '<input id="' + id + '" type="number" step="0.01" min="0" inputmode="decimal" placeholder="0,00" value="' +
+        (value ? String(value) : '') + '" oninput="' + (oninput || 'updateDayPreview()') + '" class="' + inputCls + '" />');
+    }
+    function readDayForm() {
+      const get = (id) => document.getElementById(id).value;
+      return sanitizeDay({
+        id: get('dayId') || generateId(),
+        date: get('dayDate'),
+        km: get('dayKm'), hours: get('dayHours').trim(),
+        uber: get('dayUber'), app99: get('day99'), indriver: get('dayIndriver'),
+        particular: get('dayParticular'), gorjeta: get('dayGorjeta'),
+        investimento: get('dayInvestimento'), aposentadoria: get('dayAposentadoria'),
+        despesas: get('dayDespesas'), custos: get('dayCustos'), combustivel: get('dayCombustivel'),
+        descricaoDespesa: get('dayDescricaoDespesa').trim(),
+        descricaoCustos: get('dayDescricaoCustos').trim()
+      });
+    }
+    function markDefaultTouched(which) { defaultTouched[which] = true; }
+    function updateDayPreview() {
+      if (!document.getElementById('dayDate')) return;
+      const d = readDayForm();
+      // Pré-preenche investimento/aposentadoria conforme trabalhou ou folga,
+      // até a pessoa editar esses campos na mão.
+      if (!defaultTouched.investimento) {
+        document.getElementById('dayInvestimento').value = defaultInvestimento(d);
+        d.investimento = defaultInvestimento(d);
+      }
+      if (!defaultTouched.aposentadoria) {
+        document.getElementById('dayAposentadoria').value = defaultAposentadoria(d);
+        d.aposentadoria = defaultAposentadoria(d);
+      }
+      const diz = document.getElementById('dayDizimoPreview');
+      const net = document.getElementById('dayNetPreview');
+      const worked = document.getElementById('dayWorkedPreview');
+      if (diz) diz.textContent = formatCurrency(dizimoOf(d));
+      if (net) {
+        net.textContent = formatCurrency(netOf(d));
+        net.className = 'text-lg font-bold ' + (netOf(d) < 0 ? 'text-rose-700' : 'text-emerald-700');
+      }
+      if (worked) worked.textContent = workedDay(d) ? 'Dia trabalhado' : 'Folga (sem km e sem ganho)';
+    }
+    function openDayModal(dayId) {
+      const existing = dayId ? state.days.find(d => d.id === dayId) : null;
+      const now = new Date();
+      let defaultDate;
+      if (existing) defaultDate = existing.date;
+      else if (activeTab !== 'ano' && selectedYear === now.getFullYear() && activeTab === now.getMonth()) defaultDate = getTodayISO();
+      else if (activeTab !== 'ano') defaultDate = buildDateString(selectedYear, activeTab, 1);
+      else defaultDate = (selectedYear === now.getFullYear()) ? getTodayISO() : buildDateString(selectedYear, 0, 1);
+      const d = existing || sanitizeDay({ date: defaultDate, investimento: 10, aposentadoria: 7.5 });
+      defaultTouched = { investimento: !!existing, aposentadoria: !!existing };
+
+      openModal(
+        '<form onsubmit="saveDay(event)">' +
+        modalHeader(existing ? 'Editar dia ' + formatDateBR(d.date) : 'Lançar dia') +
+        '<div class="p-5 space-y-4">' +
+          '<input type="hidden" id="dayId" value="' + escapeHtml(existing ? d.id : '') + '" />' +
+          '<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">' +
+            field('Data', '<input id="dayDate" type="date" required value="' + d.date + '" class="' + inputCls + '" />') +
+            field('Km rodados', '<input id="dayKm" type="number" step="0.1" min="0" inputmode="decimal" placeholder="0" value="' + (d.km || '') + '" oninput="updateDayPreview()" class="' + inputCls + '" />') +
+            field('Horas trabalhadas (ex.: 10:30)', '<input id="dayHours" type="text" inputmode="numeric" placeholder="0:00" value="' + escapeHtml(d.hours) + '" class="' + inputCls + '" />') +
+          '</div>' +
+          '<p class="text-xs font-bold uppercase tracking-wide text-slatebrand-700">Ganhos</p>' +
+          '<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">' +
+            moneyInput('dayUber', 'Uber (R$)', d.uber) +
+            moneyInput('day99', '99 (R$)', d.app99) +
+            moneyInput('dayIndriver', 'inDriver (R$)', d.indriver) +
+            moneyInput('dayParticular', 'Particular (R$)', d.particular) +
+            moneyInput('dayGorjeta', 'Gorjeta (R$)', d.gorjeta) +
+          '</div>' +
+          '<p class="text-xs font-bold uppercase tracking-wide text-slatebrand-700">Reservas e saídas</p>' +
+          '<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">' +
+            moneyInput('dayInvestimento', 'Investimento (R$)', d.investimento, "markDefaultTouched('investimento');updateDayPreview()") +
+            moneyInput('dayAposentadoria', 'Aposentadoria (R$)', d.aposentadoria, "markDefaultTouched('aposentadoria');updateDayPreview()") +
+            moneyInput('dayCombustivel', 'Combustível (R$)', d.combustivel) +
+            moneyInput('dayDespesas', 'Despesas (R$)', d.despesas) +
+            moneyInput('dayCustos', 'Custos (R$)', d.custos) +
+          '</div>' +
+          '<div class="grid sm:grid-cols-2 gap-3">' +
+            field('Descrição da despesa', '<input id="dayDescricaoDespesa" maxlength="120" placeholder="Ex.: Faculdade" value="' + escapeHtml(d.descricaoDespesa) + '" class="' + inputCls + '" />') +
+            field('Descrição dos custos', '<input id="dayDescricaoCustos" maxlength="120" placeholder="Ex.: Carro" value="' + escapeHtml(d.descricaoCustos) + '" class="' + inputCls + '" />') +
+          '</div>' +
+          '<div class="rounded-2xl bg-slatebrand-50 border border-slatebrand-100 px-4 py-3 flex flex-wrap items-center justify-between gap-3">' +
+            '<div><p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Dízimo automático (10%)</p>' +
+            '<p id="dayDizimoPreview" class="text-base font-bold text-slate-800">R$ 0,00</p></div>' +
+            '<div class="text-right"><p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Total líquido do dia</p>' +
+            '<p id="dayNetPreview" class="text-lg font-bold text-emerald-700">R$ 0,00</p>' +
+            '<p id="dayWorkedPreview" class="text-[11px] text-slate-500"></p></div>' +
+          '</div>' +
+          '<p class="text-[11px] leading-4 text-slate-400">Investimento e aposentadoria vêm pré-preenchidos (trabalhou: R$ 20 e R$ 15; folga: R$ 10 e R$ 7,50) e podem ser alterados. Gorjeta e custos não entram no total líquido.</p>' +
+        '</div>' +
+        modalFooter(existing ? 'Salvar alterações' : 'Salvar dia') +
+        '</form>', true
+      );
+      updateDayPreview();
+    }
+    function saveDay(event) {
+      event.preventDefault();
+      const d = readDayForm();
+      const year = getYearFromISO(d.date);
+      if (!isValidISODate(d.date) || year < MIN_YEAR || year > MAX_YEAR) {
+        showToast('Confira a data: o app cobre de ' + MIN_YEAR + ' a ' + MAX_YEAR + '.', 'error');
+        return;
+      }
+      const duplicate = state.days.find(x => x.date === d.date && x.id !== d.id);
+      if (duplicate) {
+        showToast('Já existe lançamento em ' + formatDateBR(d.date) + '. Edite o dia existente.', 'error');
+        return;
+      }
+      const idx = state.days.findIndex(x => x.id === d.id);
+      if (idx >= 0) state.days[idx] = d; else state.days.push(d);
+      closeModal();
+      selectedYear = year;
+      activeTab = getMonthFromISO(d.date);
+      updateYearUI();
+      renderTabs();
+      renderContent();
+      saveState();
+      showToast('Dia ' + formatDateBR(d.date) + ' salvo. Total líquido: ' + formatCurrency(netOf(d)) + '.');
+    }
+    function deleteDay(dayId) {
+      const d = state.days.find(x => x.id === dayId);
+      if (!d) return;
+      openConfirm('Excluir dia', 'Excluir o lançamento de ' + formatDateBR(d.date) + ' (total líquido ' + formatCurrency(netOf(d)) + ')? Isso não tem volta.', () => {
+        state.days = state.days.filter(x => x.id !== dayId);
+        renderTabs();
+        renderContent();
+        saveState();
+        showToast('Lançamento excluído.');
+      });
+    }
+
+    // ---------- Vencimentos ----------
+    function openBillModal(billId) {
+      const existing = billId ? state.bills.find(b => b.id === billId) : null;
+      const monthIndex = activeTab === 'ano' ? new Date().getMonth() : activeTab;
+      const b = existing || sanitizeBill({ dueDate: buildDateString(selectedYear, monthIndex, 10), description: '', amount: 0, paid: false });
+      openModal(
+        '<form onsubmit="saveBill(event)">' +
+        modalHeader(existing ? 'Editar vencimento' : 'Adicionar vencimento') +
+        '<div class="p-5 space-y-4">' +
+          '<input type="hidden" id="billId" value="' + escapeHtml(existing ? b.id : '') + '" />' +
+          field('Descrição', '<input id="billDescription" required maxlength="120" placeholder="Ex.: Carro, condomínio, faculdade" value="' + escapeHtml(b.description) + '" class="' + inputCls + '" />') +
+          '<div class="grid grid-cols-2 gap-3">' +
+            field('Vencimento', '<input id="billDueDate" type="date" required value="' + b.dueDate + '" class="' + inputCls + '" />') +
+            field('Valor (R$)', '<input id="billAmount" type="number" step="0.01" min="0" inputmode="decimal" required placeholder="0,00" value="' + (b.amount || '') + '" class="' + inputCls + '" />') +
+          '</div>' +
+          '<label class="inline-flex items-center gap-2.5 cursor-pointer text-sm font-semibold text-slate-700">' +
+            '<input id="billPaid" type="checkbox" class="big-check" ' + (b.paid ? 'checked' : '') + ' /> Já está pago</label>' +
+        '</div>' +
+        modalFooter(existing ? 'Salvar alterações' : 'Adicionar') +
+        '</form>'
+      );
+    }
+    function saveBill(event) {
+      event.preventDefault();
+      const b = sanitizeBill({
+        id: document.getElementById('billId').value || generateId(),
+        description: document.getElementById('billDescription').value.trim(),
+        dueDate: document.getElementById('billDueDate').value,
+        amount: document.getElementById('billAmount').value,
+        paid: document.getElementById('billPaid').checked
+      });
+      const year = getYearFromISO(b.dueDate);
+      if (!b.description || !isValidISODate(b.dueDate) || year < MIN_YEAR || year > MAX_YEAR) {
+        showToast('Confira descrição e data do vencimento.', 'error');
+        return;
+      }
+      const idx = state.bills.findIndex(x => x.id === b.id);
+      if (idx >= 0) state.bills[idx] = b; else state.bills.push(b);
+      closeModal();
+      selectedYear = year;
+      activeTab = getMonthFromISO(b.dueDate);
+      updateYearUI();
+      renderTabs();
+      renderContent();
+      saveState();
+      showToast('Vencimento salvo.');
+    }
+    function toggleBillPaid(billId) {
+      const b = state.bills.find(x => x.id === billId);
+      if (!b) return;
+      b.paid = !b.paid;
+      renderContent();
+      saveState();
+    }
+    function deleteBill(billId) {
+      const b = state.bills.find(x => x.id === billId);
+      if (!b) return;
+      openConfirm('Excluir vencimento', 'Excluir "' + b.description + '" de ' + formatCurrency(b.amount) + '? Isso não tem volta.', () => {
+        state.bills = state.bills.filter(x => x.id !== billId);
+        renderContent();
+        saveState();
+        showToast('Vencimento excluído.');
+      });
+    }
+
+    // ---------- Backup JSON ----------
+    function exportBackup() {
+      try {
+        const dataStr = JSON.stringify({
+          app: 'Ganhos Motorista de App',
+          exportedAt: new Date().toISOString(),
+          days: state.days, bills: state.bills
+        }, null, 2);
+        const blob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'ganhos-motorista-backup-' + getTodayISO() + '.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Backup (.json) exportado com sucesso!');
+      } catch (err) {
+        showToast('Erro ao exportar backup.', 'error');
+      }
+    }
+    function importBackup(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || !Array.isArray(parsed.days) || !Array.isArray(parsed.bills)) {
+            throw new Error('Formato inválido');
+          }
+          const imported = sanitizeState(parsed);
+          pendingImport = imported;
+          openConfirm('Importar backup',
+            'Isso substitui todos os lançamentos atuais por ' + imported.days.length + ' dia(s) e ' + imported.bills.length + ' vencimento(s) do arquivo. Continuar?',
+            (data) => {
+              if (!data) return;
+              state = data;
+              renderTabs();
+              renderContent();
+              saveState();
+              showToast('Backup importado com sucesso!');
+            });
+        } catch (err) {
+          showToast('Arquivo JSON inválido ou incompatível.', 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ---------- Autenticação ----------
+    function setScreen(screen) {
+      const loading = document.getElementById('loadingScreen');
+      const login = document.getElementById('loginScreen');
+      const shell = document.getElementById('appShell');
+      loading.classList.toggle('hidden', screen !== 'loading');
+      loading.classList.toggle('flex', screen === 'loading');
+      login.classList.toggle('hidden', screen !== 'login');
+      login.classList.toggle('flex', screen === 'login');
+      shell.classList.toggle('hidden', screen !== 'app');
+      shell.classList.toggle('flex', screen === 'app');
+      refreshIcons();
+    }
+    function showLoginError(message) {
+      const el = document.getElementById('loginError');
+      el.textContent = message || '';
+      el.classList.toggle('hidden', !message);
+    }
+    function friendlyFirebaseError(err, fallback) {
+      const code = (err && err.code) || '';
+      if (code.includes('permission-denied')) return 'Sem permissão. Confira se as regras novas do Firestore (com driver/{uid}) foram publicadas.';
+      if (code.includes('unauthorized-domain')) return 'Este endereço ainda não foi autorizado no Firebase (Authentication > Configurações > Domínios autorizados).';
+      if (code.includes('operation-not-allowed')) return 'O login com Google ainda não foi ativado no Firebase.';
+      if (code.includes('network-request-failed') || code.includes('unavailable')) return 'Falha de conexão. Confira sua internet e tente novamente.';
+      if (code.includes('popup-closed-by-user') || code.includes('cancelled-popup-request')) return 'A janela de login foi fechada antes de concluir.';
+      return fallback;
+    }
+    async function signInWithGoogle() {
+      const button = document.getElementById('loginButton');
+      showLoginError('');
+      button.disabled = true;
+      try {
+        await signInWithPopup(auth, googleProvider);
+      } catch (err) {
+        const fallbackCodes = ['auth/popup-blocked','auth/popup-closed-by-user','auth/cancelled-popup-request','auth/operation-not-supported-in-this-environment'];
+        if (fallbackCodes.includes(err && err.code)) {
+          try { await signInWithRedirect(auth, googleProvider); return; }
+          catch (e2) { showLoginError(friendlyFirebaseError(e2, 'Não foi possível entrar com Google. Tente novamente.')); }
+        } else {
+          showLoginError(friendlyFirebaseError(err, 'Não foi possível entrar com Google. Tente novamente.'));
+        }
+      } finally { button.disabled = false; }
+    }
+    async function signOutUser() {
+      try { clearTimeout(saveTimer); await signOut(auth); }
+      catch (err) { showToast('Não foi possível sair agora. Tente novamente.', 'error'); }
+    }
+    function renderUser(user) {
+      const nameEl = document.getElementById('userName');
+      const photoEl = document.getElementById('userPhoto');
+      nameEl.textContent = user.displayName || user.email || 'Minha conta';
+      if (user.photoURL) {
+        photoEl.src = user.photoURL;
+        photoEl.alt = user.displayName ? 'Foto de ' + user.displayName : 'Foto da conta';
+        photoEl.classList.remove('hidden');
+      } else { photoEl.removeAttribute('src'); photoEl.classList.add('hidden'); }
+    }
+
+    Object.assign(window, {
+      signInWithGoogle, signOutUser, setSelectedYear, switchTab,
+      openDayModal, saveDay, deleteDay, updateDayPreview, markDefaultTouched,
+      openBillModal, saveBill, toggleBillPaid, deleteBill,
+      exportBackup, importBackup, closeModal, runConfirm
+    });
+
+    document.getElementById('modalOverlay').addEventListener('click', (e) => {
+      if (e.target.id === 'modalOverlay') closeModal();
+    });
+    const dateEl = document.getElementById('currentDateInfo');
+    if (dateEl) dateEl.textContent = 'Hoje: ' + new Date().toLocaleDateString('pt-BR');
+    updateYearUI();
+    refreshIcons();
+
+    getRedirectResult(auth).catch((err) => {
+      showLoginError(friendlyFirebaseError(err, 'Não foi possível concluir o login. Tente novamente.'));
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user;
+      showLoginError('');
+      if (!user) {
+        if (unsubscribeDoc) unsubscribeDoc();
+        unsubscribeDoc = null;
+        state = { days: [], bills: [] };
+        lastRemoteJson = '';
+        setScreen('login');
+        return;
+      }
+      startUserSync(user);
+    });
+  </script>
+</body>
+</html>
