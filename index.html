@@ -204,7 +204,7 @@
 
     // Estado: days = lançamentos por dia; bills = vencimentos.
     // day: { id, date, km, hours, uber, app99, indriver, particular, gorjeta,
-    //        investimento, aposentadoria, despesas, custos, combustivel,
+    //        investimento, aposentadoria, depreciacao, despesas, custos, combustivel,
     //        descricaoDespesa, descricaoCustos }  (dízimo e total são calculados)
     // bill: { id, dueDate, description, amount, paid }
     let state = { days: [], bills: [] };
@@ -216,7 +216,7 @@
     let lastRemoteJson = '';
     let confirmAction = null;
     let pendingImport = null;
-    let defaultTouched = { investimento: false, aposentadoria: false };
+    let defaultTouched = { investimento: false, aposentadoria: false, depreciacao: false };
 
     // ---------- Utilitários ----------
     function generateId() {
@@ -287,17 +287,18 @@
       // O dízimo entra sem arredondar antes (só o resultado final arredonda),
       // para bater centavo a centavo com a planilha.
       return round2(grossApps(d) - num(d.investimento) - num(d.aposentadoria)
-        - num(d.despesas) - num(d.combustivel) - grossWithTips(d) * 0.10);
+        - num(d.depreciacao) - num(d.despesas) - num(d.combustivel) - grossWithTips(d) * 0.10);
     }
     function workedDay(d) { return num(d.km) > 0 || grossWithTips(d) > 0; }
     function defaultInvestimento(d) { return workedDay(d) ? 20 : 10; }
     function defaultAposentadoria(d) { return workedDay(d) ? 15 : 7.5; }
+    function defaultDepreciacao(d) { return workedDay(d) ? 10 : 0; }
 
     function summarize(days) {
       const t = {
         count: days.length, worked: 0, km: 0, hours: 0,
         uber: 0, app99: 0, indriver: 0, particular: 0, gorjeta: 0,
-        grossApps: 0, grossWithTips: 0, investimento: 0, aposentadoria: 0,
+        grossApps: 0, grossWithTips: 0, investimento: 0, aposentadoria: 0, depreciacao: 0,
         despesas: 0, custos: 0, combustivel: 0, dizimo: 0, net: 0
       };
       for (const d of days) {
@@ -309,6 +310,7 @@
         t.gorjeta += num(d.gorjeta);
         t.investimento += num(d.investimento);
         t.aposentadoria += num(d.aposentadoria);
+        t.depreciacao += num(d.depreciacao);
         t.despesas += num(d.despesas); t.custos += num(d.custos);
         t.combustivel += num(d.combustivel);
         t.dizimo += dizimoOf(d);
@@ -356,7 +358,7 @@
         km: num(d.km), hours: String(d.hours ?? ''),
         uber: num(d.uber), app99: num(d.app99), indriver: num(d.indriver),
         particular: num(d.particular), gorjeta: num(d.gorjeta),
-        investimento: num(d.investimento), aposentadoria: num(d.aposentadoria),
+        investimento: num(d.investimento), aposentadoria: num(d.aposentadoria), depreciacao: num(d.depreciacao),
         despesas: num(d.despesas), custos: num(d.custos), combustivel: num(d.combustivel),
         descricaoDespesa: String(d.descricaoDespesa || ''),
         descricaoCustos: String(d.descricaoCustos || '')
@@ -562,7 +564,7 @@
           '<td class="px-3 py-2.5 text-sm text-center whitespace-nowrap">' + (empty ? '—' : formatHours(s.hours)) + '</td>' +
           moneyCell(s.uber) + moneyCell(s.app99) + moneyCell(s.indriver) + moneyCell(s.particular) + moneyCell(s.gorjeta) +
           moneyCell(s.grossWithTips, 'font-semibold text-slate-800') +
-          moneyCell(s.combustivel) + moneyCell(s.dizimo) +
+          moneyCell(s.combustivel) + moneyCell(s.depreciacao) + moneyCell(s.dizimo) +
           moneyCell(s.net, 'font-bold ' + (s.net < 0 ? 'text-rose-700' : 'text-emerald-700')) +
           moneyCell(s.avgNetWorkedDay) +
           '</tr>';
@@ -583,19 +585,19 @@
         '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">' +
           summaryCard('Combustível no ano', formatCurrency(t.combustivel), '', 'fuel') +
           summaryCard('Dízimo no ano', formatCurrency(t.dizimo), '10% do ganho bruto com gorjeta', 'hand-coins') +
-          summaryCard('Investimento + aposentadoria', formatCurrency(t.investimento + t.aposentadoria), 'Investimento ' + formatCurrency(t.investimento) + '<br>Aposentadoria ' + formatCurrency(t.aposentadoria), 'piggy-bank') +
+          summaryCard('Investimento + aposentadoria + depreciação', formatCurrency(t.investimento + t.aposentadoria + t.depreciacao), 'Investimento ' + formatCurrency(t.investimento) + '<br>Aposentadoria ' + formatCurrency(t.aposentadoria) + '<br>Depreciação ' + formatCurrency(t.depreciacao), 'piggy-bank') +
           summaryCard('Despesas + custos (passivos)', formatCurrency(t.passivos), 'Despesas ' + formatCurrency(t.despesas) + '<br>Custos ' + formatCurrency(t.custos), 'receipt') +
         '</div>' +
         '<section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
           '<h3 class="px-5 py-4 font-bold text-slate-900 border-b border-slate-100">Mês a mês em ' + selectedYear + '</h3>' +
-          '<div class="overflow-x-auto"><table class="min-w-[1180px] w-full">' +
+          '<div class="overflow-x-auto"><table class="min-w-[1300px] w-full">' +
             '<thead><tr class="bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-500">' +
               '<th class="px-3 py-2.5">Mês</th><th class="px-3 py-2.5 text-center">Dias trab.</th>' +
               '<th class="px-3 py-2.5 text-right">Km</th><th class="px-3 py-2.5 text-center">Horas</th>' +
               '<th class="px-3 py-2.5 text-right">Uber</th><th class="px-3 py-2.5 text-right">99</th>' +
               '<th class="px-3 py-2.5 text-right">inDriver</th><th class="px-3 py-2.5 text-right">Particular</th>' +
               '<th class="px-3 py-2.5 text-right">Gorjeta</th><th class="px-3 py-2.5 text-right">Bruto</th>' +
-              '<th class="px-3 py-2.5 text-right">Combustível</th><th class="px-3 py-2.5 text-right">Dízimo</th>' +
+              '<th class="px-3 py-2.5 text-right">Combustível</th><th class="px-3 py-2.5 text-right">Depreciação</th><th class="px-3 py-2.5 text-right">Dízimo</th>' +
               '<th class="px-3 py-2.5 text-right">Caixa líquido</th><th class="px-3 py-2.5 text-right">Média/dia trab.</th>' +
             '</tr></thead><tbody>' + rows + '</tbody>' +
             '<tfoot><tr class="bg-slatebrand-50 font-bold border-t border-slatebrand-100">' +
@@ -605,7 +607,7 @@
               '<td class="px-3 py-3 text-sm text-center">' + formatHours(t.hours) + '</td>' +
               moneyCell(t.uber, 'font-bold') + moneyCell(t.app99, 'font-bold') + moneyCell(t.indriver, 'font-bold') +
               moneyCell(t.particular, 'font-bold') + moneyCell(t.gorjeta, 'font-bold') +
-              moneyCell(t.grossWithTips, 'font-bold') + moneyCell(t.combustivel, 'font-bold') + moneyCell(t.dizimo, 'font-bold') +
+              moneyCell(t.grossWithTips, 'font-bold') + moneyCell(t.combustivel, 'font-bold') + moneyCell(t.depreciacao, 'font-bold') + moneyCell(t.dizimo, 'font-bold') +
               moneyCell(t.net, 'font-bold ' + (t.net < 0 ? 'text-rose-700' : 'text-emerald-700')) +
               moneyCell(t.avgNetWorkedDay, 'font-bold') +
             '</tr></tfoot></table></div>' +
@@ -629,7 +631,7 @@
           '<td class="px-3 py-2.5 text-sm text-right whitespace-nowrap">' + formatKm(d.km) + '</td>' +
           '<td class="px-3 py-2.5 text-sm text-center whitespace-nowrap">' + (parseHours(d.hours) ? formatHours(parseHours(d.hours)) : '—') + '</td>' +
           moneyCell(d.uber) + moneyCell(d.app99) + moneyCell(d.indriver) + moneyCell(d.particular) + moneyCell(d.gorjeta) +
-          moneyCell(d.investimento) + moneyCell(d.aposentadoria) + moneyCell(d.despesas) + moneyCell(d.custos) +
+          moneyCell(d.investimento) + moneyCell(d.aposentadoria) + moneyCell(d.depreciacao) + moneyCell(d.despesas) + moneyCell(d.custos) +
           moneyCell(d.combustivel) + moneyCell(dizimoOf(d)) +
           moneyCell(net, 'font-bold ' + (net < 0 ? 'text-rose-700' : 'text-emerald-700')) +
           '<td class="px-3 py-2.5 text-xs text-slate-500 min-w-[140px]">' + escapeHtml(desc || '—') + '</td>' +
@@ -637,7 +639,7 @@
             '<button onclick="openDayModal(\'' + d.id + '\')" class="p-1.5 rounded-lg hover:bg-slate-200/70 text-slate-600 cursor-pointer" aria-label="Editar dia"><i data-lucide="pencil" class="w-4 h-4"></i></button>' +
             '<button onclick="deleteDay(\'' + d.id + '\')" class="p-1.5 rounded-lg hover:bg-rose-50 text-slate-600 hover:text-rose-600 cursor-pointer" aria-label="Excluir dia"><i data-lucide="trash-2" class="w-4 h-4"></i></button>' +
           '</td></tr>';
-      }).join('') : '<tr><td colspan="17" class="px-4 py-8 text-center text-sm text-slate-500">Nenhum dia lançado em ' + m.full + ' de ' + selectedYear + ' ainda. Toque em <strong>Lançar dia</strong> para começar.</td></tr>';
+      }).join('') : '<tr><td colspan="18" class="px-4 py-8 text-center text-sm text-slate-500">Nenhum dia lançado em ' + m.full + ' de ' + selectedYear + ' ainda. Toque em <strong>Lançar dia</strong> para começar.</td></tr>';
 
       const billRows = bills.length ? bills.map(b => {
         const overdue = !b.paid && b.dueDate < getTodayISO();
@@ -670,18 +672,18 @@
         '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">' +
           summaryCard('Combustível', formatCurrency(t.combustivel), '', 'fuel') +
           summaryCard('Dízimo', formatCurrency(t.dizimo), '10% do bruto com gorjeta', 'hand-coins') +
-          summaryCard('Investimento + aposentadoria', formatCurrency(t.investimento + t.aposentadoria), 'Investimento ' + formatCurrency(t.investimento) + '<br>Aposentadoria ' + formatCurrency(t.aposentadoria), 'piggy-bank') +
+          summaryCard('Investimento + aposentadoria + depreciação', formatCurrency(t.investimento + t.aposentadoria + t.depreciacao), 'Investimento ' + formatCurrency(t.investimento) + '<br>Aposentadoria ' + formatCurrency(t.aposentadoria) + '<br>Depreciação ' + formatCurrency(t.depreciacao), 'piggy-bank') +
           summaryCard('Total passivos', formatCurrency(t.passivos), 'Despesas ' + formatCurrency(t.despesas) + '<br>Custos ' + formatCurrency(t.custos), 'receipt') +
         '</div>' +
         '<section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
           '<h3 class="px-5 py-4 font-bold text-slate-900 border-b border-slate-100">Dias lançados</h3>' +
-          '<div class="overflow-x-auto"><table class="min-w-[1420px] w-full">' +
+          '<div class="overflow-x-auto"><table class="min-w-[1540px] w-full">' +
             '<thead><tr class="bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-500">' +
               '<th class="px-3 py-2.5">Data</th><th class="px-3 py-2.5 text-right">Km</th><th class="px-3 py-2.5 text-center">Horas</th>' +
               '<th class="px-3 py-2.5 text-right">Uber</th><th class="px-3 py-2.5 text-right">99</th>' +
               '<th class="px-3 py-2.5 text-right">inDriver</th><th class="px-3 py-2.5 text-right">Particular</th>' +
               '<th class="px-3 py-2.5 text-right">Gorjeta</th><th class="px-3 py-2.5 text-right">Investimento</th>' +
-              '<th class="px-3 py-2.5 text-right">Aposentadoria</th><th class="px-3 py-2.5 text-right">Despesas</th>' +
+              '<th class="px-3 py-2.5 text-right">Aposentadoria</th><th class="px-3 py-2.5 text-right">Depreciação</th><th class="px-3 py-2.5 text-right">Despesas</th>' +
               '<th class="px-3 py-2.5 text-right">Custos</th><th class="px-3 py-2.5 text-right">Combustível</th>' +
               '<th class="px-3 py-2.5 text-right">Dízimo</th><th class="px-3 py-2.5 text-right">Total líquido</th>' +
               '<th class="px-3 py-2.5">Descrições</th><th class="px-3 py-2.5"></th>' +
@@ -692,13 +694,13 @@
               '<td class="px-3 py-3 text-sm text-center">' + formatHours(t.hours) + '</td>' +
               moneyCell(t.uber, 'font-bold') + moneyCell(t.app99, 'font-bold') + moneyCell(t.indriver, 'font-bold') +
               moneyCell(t.particular, 'font-bold') + moneyCell(t.gorjeta, 'font-bold') +
-              moneyCell(t.investimento, 'font-bold') + moneyCell(t.aposentadoria, 'font-bold') +
+              moneyCell(t.investimento, 'font-bold') + moneyCell(t.aposentadoria, 'font-bold') + moneyCell(t.depreciacao, 'font-bold') +
               moneyCell(t.despesas, 'font-bold') + moneyCell(t.custos, 'font-bold') +
               moneyCell(t.combustivel, 'font-bold') + moneyCell(t.dizimo, 'font-bold') +
               moneyCell(t.net, 'font-bold ' + (t.net < 0 ? 'text-rose-700' : 'text-emerald-700')) +
               '<td></td><td></td></tr></tfoot>' : '') +
           '</table></div>' +
-          '<p class="px-5 py-3 text-[11px] leading-4 text-slate-400 border-t border-slate-100">Total líquido do dia = Uber + 99 + inDriver + Particular − investimento − aposentadoria − despesas − combustível − dízimo. Gorjeta e custos ficam fora, como na planilha.</p>' +
+          '<p class="px-5 py-3 text-[11px] leading-4 text-slate-400 border-t border-slate-100">Total líquido do dia = Uber + 99 + inDriver + Particular − investimento − aposentadoria − depreciação − despesas − combustível − dízimo. Gorjeta e custos ficam fora, como na planilha.</p>' +
         '</section>' +
         '<section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
           '<div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-100">' +
@@ -732,7 +734,7 @@
         km: get('dayKm'), hours: get('dayHours').trim(),
         uber: get('dayUber'), app99: get('day99'), indriver: get('dayIndriver'),
         particular: get('dayParticular'), gorjeta: get('dayGorjeta'),
-        investimento: get('dayInvestimento'), aposentadoria: get('dayAposentadoria'),
+        investimento: get('dayInvestimento'), aposentadoria: get('dayAposentadoria'), depreciacao: get('dayDepreciacao'),
         despesas: get('dayDespesas'), custos: get('dayCustos'), combustivel: get('dayCombustivel'),
         descricaoDespesa: get('dayDescricaoDespesa').trim(),
         descricaoCustos: get('dayDescricaoCustos').trim()
@@ -751,6 +753,10 @@
       if (!defaultTouched.aposentadoria) {
         document.getElementById('dayAposentadoria').value = defaultAposentadoria(d);
         d.aposentadoria = defaultAposentadoria(d);
+      }
+      if (!defaultTouched.depreciacao) {
+        document.getElementById('dayDepreciacao').value = defaultDepreciacao(d) || '';
+        d.depreciacao = defaultDepreciacao(d);
       }
       const diz = document.getElementById('dayDizimoPreview');
       const net = document.getElementById('dayNetPreview');
@@ -771,7 +777,7 @@
       else if (activeTab !== 'ano') defaultDate = buildDateString(selectedYear, activeTab, 1);
       else defaultDate = (selectedYear === now.getFullYear()) ? getTodayISO() : buildDateString(selectedYear, 0, 1);
       const d = existing || sanitizeDay({ date: defaultDate, investimento: 10, aposentadoria: 7.5 });
-      defaultTouched = { investimento: !!existing, aposentadoria: !!existing };
+      defaultTouched = { investimento: !!existing, aposentadoria: !!existing, depreciacao: !!existing };
 
       openModal(
         '<form onsubmit="saveDay(event)">' +
@@ -795,6 +801,7 @@
           '<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">' +
             moneyInput('dayInvestimento', 'Investimento (R$)', d.investimento, "markDefaultTouched('investimento');updateDayPreview()") +
             moneyInput('dayAposentadoria', 'Aposentadoria (R$)', d.aposentadoria, "markDefaultTouched('aposentadoria');updateDayPreview()") +
+            moneyInput('dayDepreciacao', 'Depreciação do carro (R$)', d.depreciacao, "markDefaultTouched('depreciacao');updateDayPreview()") +
             moneyInput('dayCombustivel', 'Combustível (R$)', d.combustivel) +
             moneyInput('dayDespesas', 'Despesas (R$)', d.despesas) +
             moneyInput('dayCustos', 'Custos (R$)', d.custos) +
@@ -810,7 +817,7 @@
             '<p id="dayNetPreview" class="text-lg font-bold text-emerald-700">R$ 0,00</p>' +
             '<p id="dayWorkedPreview" class="text-[11px] text-slate-500"></p></div>' +
           '</div>' +
-          '<p class="text-[11px] leading-4 text-slate-400">Investimento e aposentadoria vêm pré-preenchidos (trabalhou: R$ 20 e R$ 15; folga: R$ 10 e R$ 7,50) e podem ser alterados. Gorjeta e custos não entram no total líquido.</p>' +
+          '<p class="text-[11px] leading-4 text-slate-400">Investimento, aposentadoria e depreciação vêm pré-preenchidos (trabalhou: R$ 20, R$ 15 e R$ 10; folga: R$ 10, R$ 7,50 e R$ 0) e podem ser alterados. Gorjeta e custos não entram no total líquido.</p>' +
         '</div>' +
         modalFooter(existing ? 'Salvar alterações' : 'Salvar dia') +
         '</form>', true
