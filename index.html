@@ -4,7 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Ganhos Motorista de App</title>
+  <meta name="theme-color" content="#293a48" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -53,6 +63,41 @@
       document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('.theme-select').forEach(function (sel) { sel.value = saved; });
       });
+    })();
+  </script>
+  <script>
+    (function () {
+      var deferredInstallPrompt = null;
+      function updateInstallButtons() {
+        document.querySelectorAll('.install-app-btn').forEach(function (btn) {
+          btn.classList.toggle('hidden', !deferredInstallPrompt);
+          btn.classList.toggle('inline-flex', !!deferredInstallPrompt);
+        });
+      }
+      window.addEventListener('beforeinstallprompt', function (event) {
+        event.preventDefault();
+        deferredInstallPrompt = event;
+        updateInstallButtons();
+      });
+      window.addEventListener('appinstalled', function () {
+        deferredInstallPrompt = null;
+        updateInstallButtons();
+      });
+      window.installApp = async function () {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        try { await deferredInstallPrompt.userChoice; } catch (e) {}
+        deferredInstallPrompt = null;
+        updateInstallButtons();
+      };
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('sw.js').catch(function (err) {
+            console.warn('Service worker não registrado:', err);
+          });
+        });
+      }
+      document.addEventListener('DOMContentLoaded', updateInstallButtons);
     })();
   </script>
 </head>
@@ -129,9 +174,18 @@
           </button>
           <label title="Importar backup em JSON"
             class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-slatebrand-800 hover:bg-slatebrand-700 text-slate-100 border border-slatebrand-600/50 transition-colors cursor-pointer">
-            <i data-lucide="upload" class="w-3.5 h-3.5"></i><span class="hidden md:inline">Importar</span>
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i><span class="hidden md:inline">Importar JSON</span>
             <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" onchange="importBackup(event)" />
           </label>
+          <label title="Importar meses antigos de planilha CSV, XLSX ou XLS"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-slatebrand-800 hover:bg-slatebrand-700 text-slate-100 border border-slatebrand-600/50 transition-colors cursor-pointer">
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i><span class="hidden md:inline">Planilha</span>
+            <input type="file" id="importSpreadsheetInput" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="hidden" onchange="importSpreadsheet(event)" />
+          </label>
+          <button onclick="installApp()" title="Instalar aplicativo neste aparelho"
+            class="install-app-btn hidden items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white border border-emerald-500/50 transition-colors cursor-pointer">
+            <i data-lucide="smartphone" class="w-3.5 h-3.5"></i><span>Instalar app</span>
+          </button>
           <button onclick="signOutUser()" title="Sair da conta"
             class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-slatebrand-800 hover:bg-slatebrand-700 text-slate-100 border border-slatebrand-600/50 transition-colors cursor-pointer">
             <i data-lucide="log-out" class="w-3.5 h-3.5"></i><span>Sair</span>
@@ -170,7 +224,8 @@
       getRedirectResult, onAuthStateChanged, signOut
     } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
     import {
-      getFirestore, doc, onSnapshot, setDoc, serverTimestamp
+      getFirestore, initializeFirestore, persistentLocalCache,
+      persistentMultipleTabManager, doc, onSnapshot, setDoc, serverTimestamp
     } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 
     const firebaseConfig = {
@@ -185,7 +240,16 @@
 
     const firebaseApp = initializeApp(firebaseConfig);
     const auth = getAuth(firebaseApp);
-    const db = getFirestore(firebaseApp);
+    let db;
+    try {
+      // Cache persistente: abre e salva offline, sincroniza ao reconectar.
+      db = initializeFirestore(firebaseApp, {
+        localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+      });
+    } catch (err) {
+      console.warn('Persistência offline do Firestore indisponível; usando modo padrão.', err);
+      db = getFirestore(firebaseApp);
+    }
     const googleProvider = new GoogleAuthProvider();
     googleProvider.setCustomParameters({ prompt: 'select_account' });
 
@@ -544,6 +608,89 @@
       return '<td class="px-3 py-2.5 text-sm text-right whitespace-nowrap ' + (cls || 'text-slate-700') + '">' + formatCurrency(v) + '</td>';
     }
 
+
+    // ---------- Gráficos (SVG, sem biblioteca) ----------
+    function chartMoneyShort(v) {
+      const abs = Math.abs(Number(v) || 0);
+      const sign = v < 0 ? '-' : '';
+      if (abs >= 1000) return sign + 'R$ ' + (abs / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil';
+      return formatCurrency(v);
+    }
+    function buildYearChart(monthSummaries) {
+      const hasData = monthSummaries.some(x => x.s.count > 0);
+      if (!hasData) {
+        return '<section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">' +
+          '<h3 class="font-bold text-slate-900">Bruto x líquido por mês</h3>' +
+          '<p class="mt-2 text-sm text-slate-500">Sem lançamentos neste ano ainda. O gráfico aparece quando houver dias lançados.</p></section>';
+      }
+      const W = 760, H = 300, left = 58, right = 14, top = 28, bottom = 42;
+      const plotW = W - left - right, plotH = H - top - bottom;
+      const values = monthSummaries.flatMap(x => [x.s.grossWithTips, x.s.net]);
+      const maxV = Math.max(0, ...values), minV = Math.min(0, ...values);
+      const range = (maxV - minV) || 1;
+      const y = v => top + (maxV - v) / range * plotH;
+      const zeroY = y(0);
+      const groupW = plotW / 12, barW = Math.min(20, groupW * 0.34);
+      let bars = '';
+      monthSummaries.forEach((x, i) => {
+        const cx = left + groupW * i + groupW / 2;
+        [[x.s.grossWithTips, '#7c9bb4', 'Bruto'], [x.s.net, x.s.net < 0 ? '#e11d48' : '#059669', 'Líquido']].forEach((pair, j) => {
+          const v = pair[0], yy = y(Math.max(v, 0)), hh = Math.max(1, Math.abs(y(v) - zeroY));
+          const xx = cx + (j === 0 ? -barW - 2 : 2);
+          bars += '<rect x="' + xx.toFixed(1) + '" y="' + yy.toFixed(1) + '" width="' + barW + '" height="' + hh.toFixed(1) + '" rx="3" fill="' + pair[1] + '"><title>' +
+            escapeHtml(x.month.full + ' · ' + pair[2] + ': ' + formatCurrency(v)) + '</title></rect>';
+        });
+        bars += '<text x="' + cx.toFixed(1) + '" y="' + (H - 18) + '" text-anchor="middle" font-size="11" fill="#64748b">' + x.month.short + '</text>';
+      });
+      return '<section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-slate-100">' +
+          '<h3 class="font-bold text-slate-900">Bruto x líquido por mês</h3>' +
+          '<p class="text-xs text-slate-600"><span class="inline-block w-3 h-3 rounded-sm align-[-2px] mr-1" style="background:#7c9bb4"></span>Bruto ' +
+          '<span class="inline-block w-3 h-3 rounded-sm align-[-2px] mx-1 ml-3" style="background:#059669"></span>Líquido</p></div>' +
+        '<div class="overflow-x-auto px-2 py-2"><svg viewBox="0 0 ' + W + ' ' + H + '" class="min-w-[680px] w-full" role="img" aria-label="Gráfico de barras do ganho bruto e líquido por mês">' +
+          '<line x1="' + left + '" y1="' + zeroY.toFixed(1) + '" x2="' + (W - right) + '" y2="' + zeroY.toFixed(1) + '" stroke="#cbd5e1" />' +
+          '<text x="' + (left - 6) + '" y="' + (top + 4) + '" text-anchor="end" font-size="10" fill="#64748b">' + escapeHtml(chartMoneyShort(maxV)) + '</text>' +
+          (minV < 0 ? '<text x="' + (left - 6) + '" y="' + (top + plotH) + '" text-anchor="end" font-size="10" fill="#e11d48">' + escapeHtml(chartMoneyShort(minV)) + '</text>' : '') +
+          '<text x="' + (left - 6) + '" y="' + (zeroY + 3).toFixed(1) + '" text-anchor="end" font-size="10" fill="#64748b">R$ 0</text>' +
+          bars + '</svg></div>' +
+        '<p class="px-5 pb-4 text-[11px] text-slate-400">Passe o dedo ou o mouse sobre uma barra para ver o valor exato.</p></section>';
+    }
+    function buildMonthChart(days, monthLabel) {
+      if (!days.length) {
+        return '<section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">' +
+          '<h3 class="font-bold text-slate-900">Líquido por dia</h3>' +
+          '<p class="mt-2 text-sm text-slate-500">Sem dias lançados em ' + escapeHtml(monthLabel) + ' ainda. O gráfico aparece após o primeiro lançamento.</p></section>';
+      }
+      const W = 760, H = 280, left = 58, right = 14, top = 28, bottom = 42;
+      const plotW = W - left - right, plotH = H - top - bottom;
+      const nets = days.map(d => netOf(d));
+      const maxV = Math.max(0, ...nets), minV = Math.min(0, ...nets);
+      const range = (maxV - minV) || 1;
+      const y = v => top + (maxV - v) / range * plotH;
+      const zeroY = y(0);
+      const slot = plotW / days.length, barW = Math.max(5, Math.min(24, slot * 0.62));
+      let bars = '';
+      days.forEach((d, i) => {
+        const v = nets[i], cx = left + slot * i + slot / 2;
+        const yy = y(Math.max(v, 0)), hh = Math.max(1, Math.abs(y(v) - zeroY));
+        bars += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + yy.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + hh.toFixed(1) + '" rx="3" fill="' + (v < 0 ? '#e11d48' : '#059669') + '"><title>' +
+          escapeHtml(formatDateBR(d.date) + ' · Líquido: ' + formatCurrency(v)) + '</title></rect>' +
+          '<text x="' + cx.toFixed(1) + '" y="' + (H - 18) + '" text-anchor="middle" font-size="10" fill="#64748b">' + String(d.date).slice(8, 10) + '</text>';
+      });
+      return '<section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-slate-100">' +
+          '<h3 class="font-bold text-slate-900">Líquido por dia</h3>' +
+          '<p class="text-xs text-slate-600"><span class="inline-block w-3 h-3 rounded-sm align-[-2px] mr-1" style="background:#059669"></span>Positivo ' +
+          '<span class="inline-block w-3 h-3 rounded-sm align-[-2px] mx-1 ml-3" style="background:#e11d48"></span>Negativo</p></div>' +
+        '<div class="overflow-x-auto px-2 py-2"><svg viewBox="0 0 ' + W + ' ' + H + '" class="min-w-[680px] w-full" role="img" aria-label="Gráfico de barras do total líquido de cada dia do mês">' +
+          '<line x1="' + left + '" y1="' + zeroY.toFixed(1) + '" x2="' + (W - right) + '" y2="' + zeroY.toFixed(1) + '" stroke="#cbd5e1" />' +
+          '<text x="' + (left - 6) + '" y="' + (top + 4) + '" text-anchor="end" font-size="10" fill="#64748b">' + escapeHtml(chartMoneyShort(maxV)) + '</text>' +
+          (minV < 0 ? '<text x="' + (left - 6) + '" y="' + (top + plotH) + '" text-anchor="end" font-size="10" fill="#e11d48">' + escapeHtml(chartMoneyShort(minV)) + '</text>' : '') +
+          '<text x="' + (left - 6) + '" y="' + (zeroY + 3).toFixed(1) + '" text-anchor="end" font-size="10" fill="#64748b">R$ 0</text>' +
+          bars + '</svg></div>' +
+        '<p class="px-5 pb-4 text-[11px] text-slate-400">Número abaixo da barra é o dia do mês. Passe o dedo ou o mouse sobre a barra para ver o valor exato.</p></section>';
+    }
+
     // ---------- Aba Ano (consolidado) ----------
     function buildYearView() {
       const yearDays = daysForYear(selectedYear);
@@ -588,6 +735,7 @@
           summaryCard('Investimento + aposentadoria + depreciação', formatCurrency(t.investimento + t.aposentadoria + t.depreciacao), 'Investimento ' + formatCurrency(t.investimento) + '<br>Aposentadoria ' + formatCurrency(t.aposentadoria) + '<br>Depreciação ' + formatCurrency(t.depreciacao), 'piggy-bank') +
           summaryCard('Despesas + custos (passivos)', formatCurrency(t.passivos), 'Despesas ' + formatCurrency(t.despesas) + '<br>Custos ' + formatCurrency(t.custos), 'receipt') +
         '</div>' +
+        buildYearChart(monthSummaries) +
         '<section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
           '<h3 class="px-5 py-4 font-bold text-slate-900 border-b border-slate-100">Mês a mês em ' + selectedYear + '</h3>' +
           '<div class="overflow-x-auto"><table class="min-w-[1300px] w-full">' +
@@ -661,7 +809,9 @@
         '<div class="flex flex-wrap items-center justify-between gap-3">' +
           '<div><h2 class="text-xl font-bold text-slate-900">' + m.full + ' de ' + selectedYear + '</h2>' +
           '<p class="text-xs text-slate-500 mt-0.5">' + t.count + ' dia(s) lançado(s) · ' + t.worked + ' trabalhado(s)</p></div>' +
-          '<button onclick="openDayModal()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slatebrand-700 hover:bg-slatebrand-800 text-white text-sm font-semibold cursor-pointer"><i data-lucide="plus" class="w-4 h-4"></i>Lançar dia</button>' +
+          '<div class="flex flex-wrap gap-2">' +
+          '<button onclick="downloadMonthPdf(' + monthIndex + ')" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-sm font-semibold cursor-pointer"><i data-lucide="file-down" class="w-4 h-4"></i>Baixar PDF</button>' +
+          '<button onclick="openDayModal()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slatebrand-700 hover:bg-slatebrand-800 text-white text-sm font-semibold cursor-pointer"><i data-lucide="plus" class="w-4 h-4"></i>Lançar dia</button></div>' +
         '</div>' +
         '<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">' +
           summaryCard('Caixa líquido do mês', formatCurrency(t.net), 'Soma do total líquido de cada dia', 'wallet', t.net < 0 ? 'text-rose-700' : 'text-emerald-700') +
@@ -675,6 +825,7 @@
           summaryCard('Investimento + aposentadoria + depreciação', formatCurrency(t.investimento + t.aposentadoria + t.depreciacao), 'Investimento ' + formatCurrency(t.investimento) + '<br>Aposentadoria ' + formatCurrency(t.aposentadoria) + '<br>Depreciação ' + formatCurrency(t.depreciacao), 'piggy-bank') +
           summaryCard('Total passivos', formatCurrency(t.passivos), 'Despesas ' + formatCurrency(t.despesas) + '<br>Custos ' + formatCurrency(t.custos), 'receipt') +
         '</div>' +
+        buildMonthChart(days, m.full + ' de ' + selectedYear) +
         '<section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
           '<h3 class="px-5 py-4 font-bold text-slate-900 border-b border-slate-100">Dias lançados</h3>' +
           '<div class="overflow-x-auto"><table class="min-w-[1540px] w-full">' +
@@ -875,13 +1026,38 @@
             field('Vencimento', '<input id="billDueDate" type="date" required value="' + b.dueDate + '" class="' + inputCls + '" />') +
             field('Valor (R$)', '<input id="billAmount" type="number" step="0.01" min="0" inputmode="decimal" required placeholder="0,00" value="' + (b.amount || '') + '" class="' + inputCls + '" />') +
           '</div>' +
+          (existing ? '' : field('Repetir mensalmente', '<select id="billRepeat" class="' + inputCls + '">' +
+            '<option value="1">Não repetir</option><option value="6">Por 6 meses</option>' +
+            '<option value="12">Por 12 meses</option><option value="24">Por 24 meses</option></select>')) +
           '<label class="inline-flex items-center gap-2.5 cursor-pointer text-sm font-semibold text-slate-700">' +
             '<input id="billPaid" type="checkbox" class="big-check" ' + (b.paid ? 'checked' : '') + ' /> Já está pago</label>' +
+          (existing ? '<p class="text-[11px] leading-4 text-slate-400">Editar esta ocorrência não altera as outras repetições.</p>' :
+            '<p class="text-[11px] leading-4 text-slate-400">Cada repetição vira um vencimento independente, para marcar como pago mês a mês.</p>') +
         '</div>' +
         modalFooter(existing ? 'Salvar alterações' : 'Adicionar') +
         '</form>'
       );
     }
+
+    // === RECURRING START ===
+    function addMonthsISO(iso, monthsToAdd) {
+      const p = String(iso).split('-').map(Number);
+      const total = (p[0] * 12 + (p[1] - 1)) + monthsToAdd;
+      const year = Math.floor(total / 12), monthIndex = total % 12;
+      return buildDateString(year, monthIndex, p[2]); // limita ao último dia do mês
+    }
+    function buildRecurringBills(base, repeatCount) {
+      const wanted = [1, 6, 12, 24].includes(Number(repeatCount)) ? Number(repeatCount) : 1;
+      const bills = [];
+      for (let i = 0; i < wanted; i++) {
+        const dueDate = addMonthsISO(base.dueDate, i);
+        const year = getYearFromISO(dueDate);
+        if (year < MIN_YEAR || year > MAX_YEAR) break;
+        bills.push(sanitizeBill({ ...base, id: i === 0 ? base.id : generateId(), dueDate, paid: i === 0 ? base.paid : false }));
+      }
+      return bills;
+    }
+    // === RECURRING END ===
     function saveBill(event) {
       event.preventDefault();
       const b = sanitizeBill({
@@ -897,7 +1073,16 @@
         return;
       }
       const idx = state.bills.findIndex(x => x.id === b.id);
-      if (idx >= 0) state.bills[idx] = b; else state.bills.push(b);
+      let created = 1, wanted = 1;
+      if (idx >= 0) {
+        state.bills[idx] = b; // só esta ocorrência
+      } else {
+        const repeatEl = document.getElementById('billRepeat');
+        wanted = repeatEl ? Number(repeatEl.value) || 1 : 1;
+        const occurrences = buildRecurringBills(b, wanted);
+        created = occurrences.length;
+        state.bills.push(...occurrences);
+      }
       closeModal();
       selectedYear = year;
       activeTab = getMonthFromISO(b.dueDate);
@@ -905,7 +1090,9 @@
       renderTabs();
       renderContent();
       saveState();
-      showToast('Vencimento salvo.');
+      showToast(created > 1
+        ? created + ' vencimentos mensais criados' + (created < wanted ? ' (limitado ao ano de ' + MAX_YEAR + ')' : '') + '.'
+        : 'Vencimento salvo.');
     }
     function toggleBillPaid(billId) {
       const b = state.bills.find(x => x.id === billId);
@@ -978,6 +1165,275 @@
       reader.readAsText(file);
     }
 
+    // ---------- Importar planilha (CSV/XLSX/XLS) ----------
+    // === SPREADSHEET IMPORT START ===
+    function normalizeHeader(value) {
+      return String(value ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    }
+    const SPREADSHEET_ALIASES = {
+      date: ['data', 'dia', 'data do lancamento', 'lancamento'],
+      km: ['km', 'kms', 'quilometros', 'quilometragem', 'km rodados', 'km rodado'],
+      hours: ['horas', 'hora', 'horas trabalhadas', 'tempo', 'tempo trabalhado'],
+      uber: ['uber'],
+      app99: ['99', 'app 99', '99 pop', 'noventa e nove'],
+      indriver: ['indriver', 'in driver'],
+      particular: ['particular', 'particulares', 'corrida particular'],
+      gorjeta: ['gorjeta', 'gorjetas', 'extra', 'extras'],
+      investimento: ['investimento', 'investimentos'],
+      aposentadoria: ['aposentadoria', 'previdencia'],
+      depreciacao: ['depreciacao', 'depreciacao do carro', 'depreciacao carro'],
+      despesas: ['despesas', 'despesa'],
+      custos: ['custos', 'custo'],
+      combustivel: ['combustivel', 'gasolina', 'etanol', 'diesel', 'abastecimento'],
+      descricaoDespesa: ['descricao despesa', 'descricao da despesa', 'desc despesa', 'observacao despesa'],
+      descricaoCustos: ['descricao custos', 'descricao dos custos', 'desc custos', 'observacao custos']
+    };
+    function spreadsheetFieldForHeader(header) {
+      const h = normalizeHeader(header);
+      if (!h) return null;
+      for (const [fieldName, aliases] of Object.entries(SPREADSHEET_ALIASES)) {
+        if (aliases.includes(h)) return fieldName;
+      }
+      // Tolerante a sufixos como "(R$)", "total", etc.
+      if (h.startsWith('descricao') && h.includes('despesa')) return 'descricaoDespesa';
+      if (h.startsWith('descricao') && h.includes('custo')) return 'descricaoCustos';
+      if (h.includes('depreciacao')) return 'depreciacao';
+      if (h.includes('combustivel')) return 'combustivel';
+      if (h.includes('aposentadoria')) return 'aposentadoria';
+      if (h.includes('investimento')) return 'investimento';
+      if (h.includes('gorjeta')) return 'gorjeta';
+      if (h.includes('particular')) return 'particular';
+      if (h.includes('indriver') || h.includes('in driver')) return 'indriver';
+      if (h === '99' || h.startsWith('99 ')) return 'app99';
+      if (h.includes('uber')) return 'uber';
+      if (h.includes('despesa')) return 'despesas';
+      if (h.includes('custo')) return 'custos';
+      if (h.includes('hora')) return 'hours';
+      if (h.includes('km') || h.includes('quilometr')) return 'km';
+      if (h.includes('data') || h === 'dia') return 'date';
+      return null;
+    }
+    function parseBrazilianNumber(value) {
+      if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+      let s = String(value ?? '').trim().replace(/R\$/gi, '').replace(/\s+/g, '');
+      if (!s || s === '-' || s === '—') return 0;
+      let negative = false;
+      if (/^\(.*\)$/.test(s)) { negative = true; s = s.slice(1, -1); }
+      if (s.startsWith('-')) { negative = true; s = s.slice(1); }
+      if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+      else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+      const n = Number(s.replace(/[^0-9.]/g, ''));
+      return Number.isFinite(n) ? (negative ? -n : n) : 0;
+    }
+    function validISODateParts(year, month, day) {
+      if (year < MIN_YEAR || year > MAX_YEAR || month < 1 || month > 12 || day < 1) return null;
+      if (day > getDaysInMonth(year, month - 1)) return null;
+      return buildDateString(year, month - 1, day);
+    }
+    function parseSpreadsheetDate(value) {
+      if (value instanceof Date && !Number.isNaN(value.getTime())) {
+        return validISODateParts(value.getFullYear(), value.getMonth() + 1, value.getDate());
+      }
+      if (typeof value === 'number' && value > 20000 && value < 80000) {
+        // Serial do Excel (dias desde 1899-12-30, já compensando o bug do ano bissexto).
+        const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(value) * 86400000);
+        return validISODateParts(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+      }
+      const s = String(value ?? '').trim();
+      let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (m) return validISODateParts(Number(m[1]), Number(m[2]), Number(m[3]));
+      m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+      if (m) {
+        let year = Number(m[3]);
+        if (year < 100) year += 2000;
+        return validISODateParts(year, Number(m[2]), Number(m[1]));
+      }
+      return null;
+    }
+    function parseSpreadsheetHours(value) {
+      if (value instanceof Date && !Number.isNaN(value.getTime())) {
+        return formatHours(value.getHours() + value.getMinutes() / 60);
+      }
+      if (typeof value === 'number') {
+        if (value > 0 && value < 1) return formatHours(value * 24); // fração de dia do Excel
+        return value ? formatHours(value) : '';
+      }
+      const s = String(value ?? '').trim();
+      if (!s) return '';
+      if (/^\d{1,2}:\d{2}/.test(s)) return s.slice(0, 5);
+      const n = parseBrazilianNumber(s);
+      return n ? formatHours(n) : '';
+    }
+    function rowsToImportedDays(rows) {
+      let headerIndex = -1, columns = null;
+      for (let i = 0; i < Math.min(rows.length, 15); i++) {
+        const mapped = (rows[i] || []).map(spreadsheetFieldForHeader);
+        if (mapped.includes('date') && mapped.filter(Boolean).length >= 2) {
+          headerIndex = i; columns = mapped; break;
+        }
+      }
+      if (headerIndex < 0) return { days: [], skipped: 0, error: 'Não encontrei a linha de cabeçalho com a coluna Data.' };
+      const byDate = new Map();
+      let skipped = 0;
+      for (let i = headerIndex + 1; i < rows.length; i++) {
+        const row = rows[i] || [];
+        if (!row.some(cell => String(cell ?? '').trim() !== '')) continue;
+        const raw = {};
+        columns.forEach((fieldName, col) => { if (fieldName && raw[fieldName] === undefined) raw[fieldName] = row[col]; });
+        const date = parseSpreadsheetDate(raw.date);
+        if (!date) { skipped++; continue; }
+        const money = f => Math.max(0, parseBrazilianNumber(raw[f]));
+        byDate.set(date, sanitizeDay({
+          id: generateId(), date,
+          km: Math.max(0, parseBrazilianNumber(raw.km)),
+          hours: parseSpreadsheetHours(raw.hours),
+          uber: money('uber'), app99: money('app99'), indriver: money('indriver'),
+          particular: money('particular'), gorjeta: money('gorjeta'),
+          investimento: money('investimento'), aposentadoria: money('aposentadoria'),
+          depreciacao: money('depreciacao'), despesas: money('despesas'),
+          custos: money('custos'), combustivel: money('combustivel'),
+          descricaoDespesa: String(raw.descricaoDespesa ?? '').trim(),
+          descricaoCustos: String(raw.descricaoCustos ?? '').trim()
+        }));
+      }
+      return { days: [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)), skipped };
+    }
+    // === SPREADSHEET IMPORT END ===
+    function importSpreadsheet(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      if (!window.XLSX) {
+        showToast('A biblioteca de planilhas não carregou. Confira a internet e tente de novo; nada foi alterado.', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => showToast('Não consegui ler o arquivo. Nada foi alterado.', 'error');
+      reader.onload = function (e) {
+        try {
+          const workbook = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellDates: true });
+          let allDays = [], skipped = 0, lastError = '';
+          for (const sheetName of workbook.SheetNames) {
+            const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1, raw: true, defval: '' });
+            const parsed = rowsToImportedDays(rows);
+            if (parsed.error) { lastError = parsed.error; continue; }
+            allDays.push(...parsed.days);
+            skipped += parsed.skipped;
+          }
+          // Mesma data em abas diferentes: a última ocorrência vence.
+          const byDate = new Map(allDays.map(d => [d.date, d]));
+          const importedDays = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+          if (!importedDays.length) {
+            showToast((lastError || 'Nenhum dia válido encontrado na planilha.') + ' Nada foi alterado.', 'error');
+            return;
+          }
+          const existingDates = new Set(state.days.map(d => d.date));
+          const replaced = importedDays.filter(d => existingDates.has(d.date)).length;
+          pendingImport = importedDays;
+          openConfirm('Importar planilha',
+            'Encontrei ' + importedDays.length + ' dia(s), de ' + formatDateBR(importedDays[0].date) +
+            ' a ' + formatDateBR(importedDays[importedDays.length - 1].date) + '. ' +
+            replaced + ' data(s) já existem e serão substituídas; os demais dias e todos os vencimentos serão mantidos.' +
+            (skipped ? ' ' + skipped + ' linha(s) sem data válida serão ignoradas.' : '') + ' Continuar?',
+            (data) => {
+              if (!Array.isArray(data) || !data.length) return;
+              const merged = new Map(state.days.map(d => [d.date, d]));
+              for (const d of data) {
+                const old = merged.get(d.date);
+                merged.set(d.date, old ? { ...d, id: old.id } : d);
+              }
+              state = { days: [...merged.values()], bills: state.bills };
+              selectedYear = getYearFromISO(data[0].date);
+              activeTab = getMonthFromISO(data[0].date);
+              updateYearUI(); renderTabs(); renderContent(); saveState();
+              showToast(data.length + ' dia(s) importados da planilha.');
+            });
+        } catch (err) {
+          console.error('Erro ao importar planilha:', err);
+          showToast('Não consegui ler essa planilha. Confira se é CSV, XLSX ou XLS válido; nada foi alterado.', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // ---------- Relatório mensal em PDF ----------
+    function downloadMonthPdf(monthIndex) {
+      const JsPdf = window.jspdf && window.jspdf.jsPDF;
+      if (!JsPdf) {
+        showToast('A biblioteca de PDF não carregou. Confira a internet e tente de novo.', 'error');
+        return;
+      }
+      try {
+        const m = MONTHS[monthIndex];
+        const days = daysForMonth(selectedYear, monthIndex);
+        const t = summarize(days);
+        const bills = billsForMonth(selectedYear, monthIndex);
+        const bt = summarizeBills(bills);
+        const money = v => formatCurrency(v).replace(/\u00a0/g, ' ');
+        const doc = new JsPdf({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+        if (typeof doc.autoTable !== 'function') {
+          showToast('A biblioteca de tabelas do PDF não carregou. Confira a internet e tente de novo.', 'error');
+          return;
+        }
+        doc.setFontSize(16);
+        doc.text('Ganhos Motorista de App — ' + m.full + ' de ' + selectedYear, 14, 15);
+        doc.setFontSize(10);
+        doc.text([
+          'Caixa líquido: ' + money(t.net) + '   |   Bruto (apps + gorjeta): ' + money(t.grossWithTips) +
+            '   |   Dias trabalhados: ' + t.worked + ' de ' + t.count + ' lançados',
+          'Km: ' + formatKm(t.km) + '   |   Horas: ' + formatHours(t.hours) +
+            '   |   Combustível: ' + money(t.combustivel) + '   |   Depreciação: ' + money(t.depreciacao) +
+            '   |   Dízimo: ' + money(t.dizimo),
+          'Investimento: ' + money(t.investimento) + '   |   Aposentadoria: ' + money(t.aposentadoria) +
+            '   |   Despesas: ' + money(t.despesas) + '   |   Custos: ' + money(t.custos) +
+            '   |   Média líquida/dia trabalhado: ' + money(t.avgNetWorkedDay)
+        ], 14, 22);
+        doc.autoTable({
+          startY: 38,
+          head: [['Data', 'Km', 'Horas', 'Uber', '99', 'inDriver', 'Particular', 'Gorjeta', 'Invest.', 'Aposent.', 'Deprec.', 'Despesas', 'Custos', 'Combust.', 'Dízimo', 'Líquido']],
+          body: days.length ? days.map(d => [
+            formatDateBR(d.date), formatKm(d.km), parseHours(d.hours) ? formatHours(parseHours(d.hours)) : '—',
+            money(d.uber), money(d.app99), money(d.indriver), money(d.particular), money(d.gorjeta),
+            money(d.investimento), money(d.aposentadoria), money(d.depreciacao), money(d.despesas),
+            money(d.custos), money(d.combustivel), money(dizimoOf(d)), money(netOf(d))
+          ]) : [['Sem dias lançados neste mês.']],
+          foot: days.length ? [['Total', formatKm(t.km), formatHours(t.hours), money(t.uber), money(t.app99),
+            money(t.indriver), money(t.particular), money(t.gorjeta), money(t.investimento),
+            money(t.aposentadoria), money(t.depreciacao), money(t.despesas), money(t.custos),
+            money(t.combustivel), money(t.dizimo), money(t.net)]] : undefined,
+          styles: { fontSize: 7, cellPadding: 1.4 },
+          headStyles: { fillColor: [41, 58, 72] },
+          footStyles: { fillColor: [232, 238, 243], textColor: [15, 23, 42], fontStyle: 'bold' }
+        });
+        let y = (doc.lastAutoTable ? doc.lastAutoTable.finalY : 38) + 10;
+        if (y > 175) { doc.addPage(); y = 15; }
+        doc.setFontSize(12);
+        doc.text('Vencimentos — total ' + money(bt.total) + ' · pago ' + money(bt.paid) + ' · pendente ' + money(bt.pending), 14, y);
+        doc.autoTable({
+          startY: y + 4,
+          head: [['Vencimento', 'Descrição', 'Valor', 'Status']],
+          body: bills.length ? bills.map(b => [formatDateBR(b.dueDate), b.description, money(b.amount), b.paid ? 'Pago' : 'Pendente'])
+            : [['Sem vencimentos neste mês.']],
+          foot: bills.length ? [['Total', '', money(bt.total), 'Pendente: ' + money(bt.pending)]] : undefined,
+          styles: { fontSize: 8, cellPadding: 1.8 },
+          headStyles: { fillColor: [41, 58, 72] },
+          footStyles: { fillColor: [232, 238, 243], textColor: [15, 23, 42], fontStyle: 'bold' }
+        });
+        const pageCount = doc.getNumberOfPages();
+        for (let i = 1; i <= pageCount; i++) {
+          doc.setPage(i);
+          doc.setFontSize(8);
+          doc.text('Página ' + i + ' de ' + pageCount, 283, 202, { align: 'right' });
+        }
+        doc.save('ganhos-motorista-' + selectedYear + '-' + String(monthIndex + 1).padStart(2, '0') + '.pdf');
+        showToast('PDF de ' + m.full + ' gerado.');
+      } catch (err) {
+        console.error('Erro ao gerar PDF:', err);
+        showToast('Não consegui gerar o PDF agora. Tente de novo; seus dados não foram alterados.', 'error');
+      }
+    }
+
     // ---------- Autenticação ----------
     function setScreen(screen) {
       const loading = document.getElementById('loadingScreen');
@@ -1040,7 +1496,7 @@
       signInWithGoogle, signOutUser, setSelectedYear, switchTab,
       openDayModal, saveDay, deleteDay, updateDayPreview, markDefaultTouched,
       openBillModal, saveBill, toggleBillPaid, deleteBill,
-      exportBackup, importBackup, closeModal, runConfirm
+      exportBackup, importBackup, importSpreadsheet, downloadMonthPdf, closeModal, runConfirm
     });
 
     document.getElementById('modalOverlay').addEventListener('click', (e) => {
