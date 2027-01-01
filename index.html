@@ -281,6 +281,8 @@
     let confirmAction = null;
     let pendingImport = null;
     let defaultTouched = { investimento: false, aposentadoria: false, depreciacao: false };
+    let chartType = ['bar','pie','line'].includes(localStorage.getItem('ganhos-chart-type')) ? localStorage.getItem('ganhos-chart-type') : 'bar';
+    let yearSort = { key: null, dir: -1 };
 
     // ---------- Utilitários ----------
     function generateId() {
@@ -616,12 +618,66 @@
       if (abs >= 1000) return sign + 'R$ ' + (abs / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil';
       return formatCurrency(v);
     }
+
+    const CHART_COLORS = ['#059669','#7c9bb4','#f59e0b','#8b5cf6','#ec4899','#06b6d4','#84cc16','#f97316','#6366f1','#14b8a6','#eab308','#ef4444'];
+    function setChartType(type) {
+      chartType = ['bar','pie','line'].includes(type) ? type : 'bar';
+      localStorage.setItem('ganhos-chart-type', chartType);
+      renderContent();
+    }
+    function chartTypeSelector() {
+      const opt = (v,label) => '<option value="' + v + '"' + (chartType === v ? ' selected' : '') + '>' + label + '</option>';
+      return '<label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-600">Tipo de gráfico ' +
+        '<select onchange="setChartType(this.value)" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 cursor-pointer">' +
+        opt('bar','Barras') + opt('pie','Pizza') + opt('line','Linha') + '</select></label>';
+    }
+    function buildPieChart(items, ariaLabel) {
+      const positive = items.filter(x => x.value > 0);
+      const total = positive.reduce((a,x) => a + x.value, 0);
+      if (!total) return '<p class="px-5 py-6 text-sm text-slate-500">Sem valores positivos para montar o gráfico de pizza.</p>';
+      const cx = 170, cy = 150, r = 118;
+      let angle = -Math.PI / 2, slices = '', legend = '';
+      positive.forEach((x,i) => {
+        const frac = x.value / total, a2 = angle + frac * Math.PI * 2;
+        const color = CHART_COLORS[i % CHART_COLORS.length];
+        if (positive.length === 1) {
+          slices += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + color + '"><title>' + escapeHtml(x.label + ': ' + formatCurrency(x.value)) + '</title></circle>';
+        } else {
+          const x1 = cx + r * Math.cos(angle), y1 = cy + r * Math.sin(angle);
+          const x2 = cx + r * Math.cos(a2), y2 = cy + r * Math.sin(a2);
+          slices += '<path d="M ' + cx + ' ' + cy + ' L ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' A ' + r + ' ' + r + ' 0 ' + (frac > 0.5 ? 1 : 0) + ' 1 ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + ' Z" fill="' + color + '" stroke="#fff" stroke-width="2"><title>' +
+            escapeHtml(x.label + ': ' + formatCurrency(x.value) + ' (' + (frac*100).toLocaleString('pt-BR',{maximumFractionDigits:1}) + '%)') + '</title></path>';
+        }
+        legend += '<li class="flex items-center justify-between gap-3 py-1 text-xs"><span class="inline-flex items-center gap-2 text-slate-700"><span class="inline-block w-3 h-3 rounded-sm" style="background:' + color + '"></span>' + escapeHtml(x.label) + '</span>' +
+          '<span class="font-semibold text-slate-800 whitespace-nowrap">' + formatCurrency(x.value) + ' · ' + (frac*100).toLocaleString('pt-BR',{maximumFractionDigits:1}) + '%</span></li>';
+        angle = a2;
+      });
+      return '<div class="grid sm:grid-cols-[340px_1fr] items-center gap-2 px-3 py-2">' +
+        '<svg viewBox="0 0 340 300" class="w-full max-w-[340px] mx-auto" role="img" aria-label="' + escapeHtml(ariaLabel) + '">' + slices + '</svg>' +
+        '<ul class="px-3 max-h-[300px] overflow-y-auto">' + legend + '</ul></div>';
+    }
+    function sortYearBy(key) {
+      if (yearSort.key === key) yearSort.dir = -yearSort.dir;
+      else yearSort = { key, dir: key === 'month' ? 1 : -1 };
+      renderContent();
+    }
+    function yearSortHeader(key, label, cls) {
+      const arrow = yearSort.key === key ? (yearSort.dir === 1 ? ' ↑' : ' ↓') : ' ↕';
+      return '<th class="px-3 py-2.5 ' + (cls || '') + '"><button onclick="sortYearBy(\'' + key + '\')" class="font-bold uppercase tracking-wide hover:text-slatebrand-700 cursor-pointer whitespace-nowrap" title="Clique para ordenar do maior para o menor ou do menor para o maior">' + label + '<span class="normal-case">' + arrow + '</span></button></th>';
+    }
     function buildYearChart(monthSummaries) {
       const hasData = monthSummaries.some(x => x.s.count > 0);
       if (!hasData) {
         return '<section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">' +
           '<h3 class="font-bold text-slate-900">Bruto x líquido por mês</h3>' +
           '<p class="mt-2 text-sm text-slate-500">Sem lançamentos neste ano ainda. O gráfico aparece quando houver dias lançados.</p></section>';
+      }
+      if (chartType === 'pie') {
+        return '<section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-slate-100">' +
+          '<h3 class="font-bold text-slate-900">Caixa líquido por mês</h3>' + chartTypeSelector() + '</div>' +
+          buildPieChart(monthSummaries.map(x => ({ label: x.month.full, value: x.s.net })), 'Gráfico de pizza do caixa líquido por mês') +
+          '<p class="px-5 pb-4 text-[11px] text-slate-400">A pizza mostra a parte de cada mês no caixa líquido positivo do ano. Meses negativos ou zerados ficam fora.</p></section>';
       }
       const W = 760, H = 300, left = 58, right = 14, top = 28, bottom = 42;
       const plotW = W - left - right, plotH = H - top - bottom;
@@ -632,7 +688,17 @@
       const zeroY = y(0);
       const groupW = plotW / 12, barW = Math.min(20, groupW * 0.34);
       let bars = '';
-      monthSummaries.forEach((x, i) => {
+      if (chartType === 'line') {
+        const pts = key => monthSummaries.map((x,i) => (left + plotW/12*i + plotW/24).toFixed(1) + ',' + y(x.s[key]).toFixed(1)).join(' ');
+        bars += '<polyline points="' + pts('grossWithTips') + '" fill="none" stroke="#7c9bb4" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />';
+        bars += '<polyline points="' + pts('net') + '" fill="none" stroke="#059669" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />';
+        monthSummaries.forEach((x,i) => {
+          const cx = left + plotW/12*i + plotW/24;
+          bars += '<circle cx="' + cx.toFixed(1) + '" cy="' + y(x.s.grossWithTips).toFixed(1) + '" r="4" fill="#7c9bb4"><title>' + escapeHtml(x.month.full + ' · Bruto: ' + formatCurrency(x.s.grossWithTips)) + '</title></circle>';
+          bars += '<circle cx="' + cx.toFixed(1) + '" cy="' + y(x.s.net).toFixed(1) + '" r="4" fill="' + (x.s.net < 0 ? '#e11d48' : '#059669') + '"><title>' + escapeHtml(x.month.full + ' · Líquido: ' + formatCurrency(x.s.net)) + '</title></circle>';
+          bars += '<text x="' + cx.toFixed(1) + '" y="' + (H - 18) + '" text-anchor="middle" font-size="11" fill="#64748b">' + x.month.short + '</text>';
+        });
+      } else monthSummaries.forEach((x, i) => {
         const cx = left + groupW * i + groupW / 2;
         [[x.s.grossWithTips, '#7c9bb4', 'Bruto'], [x.s.net, x.s.net < 0 ? '#e11d48' : '#059669', 'Líquido']].forEach((pair, j) => {
           const v = pair[0], yy = y(Math.max(v, 0)), hh = Math.max(1, Math.abs(y(v) - zeroY));
@@ -646,20 +712,27 @@
         '<div class="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-slate-100">' +
           '<h3 class="font-bold text-slate-900">Bruto x líquido por mês</h3>' +
           '<p class="text-xs text-slate-600"><span class="inline-block w-3 h-3 rounded-sm align-[-2px] mr-1" style="background:#7c9bb4"></span>Bruto ' +
-          '<span class="inline-block w-3 h-3 rounded-sm align-[-2px] mx-1 ml-3" style="background:#059669"></span>Líquido</p></div>' +
-        '<div class="overflow-x-auto px-2 py-2"><svg viewBox="0 0 ' + W + ' ' + H + '" class="min-w-[680px] w-full" role="img" aria-label="Gráfico de barras do ganho bruto e líquido por mês">' +
+          '<span class="inline-block w-3 h-3 rounded-sm align-[-2px] mx-1 ml-3" style="background:#059669"></span>Líquido</p>' + chartTypeSelector() + '</div>' +
+        '<div class="overflow-x-auto px-2 py-2"><svg viewBox="0 0 ' + W + ' ' + H + '" class="min-w-[680px] w-full" role="img" aria-label="Gráfico do ganho bruto e líquido por mês">' +
           '<line x1="' + left + '" y1="' + zeroY.toFixed(1) + '" x2="' + (W - right) + '" y2="' + zeroY.toFixed(1) + '" stroke="#cbd5e1" />' +
           '<text x="' + (left - 6) + '" y="' + (top + 4) + '" text-anchor="end" font-size="10" fill="#64748b">' + escapeHtml(chartMoneyShort(maxV)) + '</text>' +
           (minV < 0 ? '<text x="' + (left - 6) + '" y="' + (top + plotH) + '" text-anchor="end" font-size="10" fill="#e11d48">' + escapeHtml(chartMoneyShort(minV)) + '</text>' : '') +
           '<text x="' + (left - 6) + '" y="' + (zeroY + 3).toFixed(1) + '" text-anchor="end" font-size="10" fill="#64748b">R$ 0</text>' +
           bars + '</svg></div>' +
-        '<p class="px-5 pb-4 text-[11px] text-slate-400">Passe o dedo ou o mouse sobre uma barra para ver o valor exato.</p></section>';
+        '<p class="px-5 pb-4 text-[11px] text-slate-400">Passe o dedo ou o mouse sobre o gráfico para ver o valor exato.</p></section>';
     }
     function buildMonthChart(days, monthLabel) {
       if (!days.length) {
         return '<section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">' +
           '<h3 class="font-bold text-slate-900">Líquido por dia</h3>' +
           '<p class="mt-2 text-sm text-slate-500">Sem dias lançados em ' + escapeHtml(monthLabel) + ' ainda. O gráfico aparece após o primeiro lançamento.</p></section>';
+      }
+      if (chartType === 'pie') {
+        return '<section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-slate-100">' +
+          '<h3 class="font-bold text-slate-900">Líquido por dia</h3>' + chartTypeSelector() + '</div>' +
+          buildPieChart(days.map(d => ({ label: formatDateBR(d.date), value: netOf(d) })), 'Gráfico de pizza do total líquido de cada dia do mês') +
+          '<p class="px-5 pb-4 text-[11px] text-slate-400">A pizza mostra a parte de cada dia no líquido positivo do mês. Dias negativos ou zerados ficam fora.</p></section>';
       }
       const W = 760, H = 280, left = 58, right = 14, top = 28, bottom = 42;
       const plotW = W - left - right, plotH = H - top - bottom;
@@ -670,7 +743,15 @@
       const zeroY = y(0);
       const slot = plotW / days.length, barW = Math.max(5, Math.min(24, slot * 0.62));
       let bars = '';
-      days.forEach((d, i) => {
+      if (chartType === 'line') {
+        const pts = days.map((d,i) => (left + slot*i + slot/2).toFixed(1) + ',' + y(nets[i]).toFixed(1)).join(' ');
+        bars += '<polyline points="' + pts + '" fill="none" stroke="#059669" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />';
+        days.forEach((d,i) => {
+          const cx = left + slot*i + slot/2;
+          bars += '<circle cx="' + cx.toFixed(1) + '" cy="' + y(nets[i]).toFixed(1) + '" r="3.5" fill="' + (nets[i] < 0 ? '#e11d48' : '#059669') + '"><title>' + escapeHtml(formatDateBR(d.date) + ' · Líquido: ' + formatCurrency(nets[i])) + '</title></circle>' +
+            '<text x="' + cx.toFixed(1) + '" y="' + (H - 18) + '" text-anchor="middle" font-size="10" fill="#64748b">' + String(d.date).slice(8,10) + '</text>';
+        });
+      } else days.forEach((d, i) => {
         const v = nets[i], cx = left + slot * i + slot / 2;
         const yy = y(Math.max(v, 0)), hh = Math.max(1, Math.abs(y(v) - zeroY));
         bars += '<rect x="' + (cx - barW / 2).toFixed(1) + '" y="' + yy.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + hh.toFixed(1) + '" rx="3" fill="' + (v < 0 ? '#e11d48' : '#059669') + '"><title>' +
@@ -681,14 +762,14 @@
         '<div class="flex flex-wrap items-center justify-between gap-2 px-5 py-4 border-b border-slate-100">' +
           '<h3 class="font-bold text-slate-900">Líquido por dia</h3>' +
           '<p class="text-xs text-slate-600"><span class="inline-block w-3 h-3 rounded-sm align-[-2px] mr-1" style="background:#059669"></span>Positivo ' +
-          '<span class="inline-block w-3 h-3 rounded-sm align-[-2px] mx-1 ml-3" style="background:#e11d48"></span>Negativo</p></div>' +
+          '<span class="inline-block w-3 h-3 rounded-sm align-[-2px] mx-1 ml-3" style="background:#e11d48"></span>Negativo</p>' + chartTypeSelector() + '</div>' +
         '<div class="overflow-x-auto px-2 py-2"><svg viewBox="0 0 ' + W + ' ' + H + '" class="min-w-[680px] w-full" role="img" aria-label="Gráfico de barras do total líquido de cada dia do mês">' +
           '<line x1="' + left + '" y1="' + zeroY.toFixed(1) + '" x2="' + (W - right) + '" y2="' + zeroY.toFixed(1) + '" stroke="#cbd5e1" />' +
           '<text x="' + (left - 6) + '" y="' + (top + 4) + '" text-anchor="end" font-size="10" fill="#64748b">' + escapeHtml(chartMoneyShort(maxV)) + '</text>' +
           (minV < 0 ? '<text x="' + (left - 6) + '" y="' + (top + plotH) + '" text-anchor="end" font-size="10" fill="#e11d48">' + escapeHtml(chartMoneyShort(minV)) + '</text>' : '') +
           '<text x="' + (left - 6) + '" y="' + (zeroY + 3).toFixed(1) + '" text-anchor="end" font-size="10" fill="#64748b">R$ 0</text>' +
           bars + '</svg></div>' +
-        '<p class="px-5 pb-4 text-[11px] text-slate-400">Número abaixo da barra é o dia do mês. Passe o dedo ou o mouse sobre a barra para ver o valor exato.</p></section>';
+        '<p class="px-5 pb-4 text-[11px] text-slate-400">Número abaixo é o dia do mês. Passe o dedo ou o mouse sobre o gráfico para ver o valor exato.</p></section>';
     }
 
     // ---------- Aba Ano (consolidado) ----------
@@ -701,7 +782,12 @@
       let best = null;
       for (const x of activeMonths) if (!best || x.s.net > best.s.net) best = x;
 
-      const rows = monthSummaries.map(({ month, s }) => {
+      const sortedMonths = [...monthSummaries];
+      if (yearSort.key) {
+        const val = x => yearSort.key === 'month' ? x.month.id : (x.s[yearSort.key] ?? 0);
+        sortedMonths.sort((a,b) => (val(a) - val(b)) * yearSort.dir || a.month.id - b.month.id);
+      }
+      const rows = sortedMonths.map(({ month, s }) => {
         const empty = s.count === 0;
         const rowCls = empty ? 'text-slate-400' : 'hover:bg-slate-50/80';
         return '<tr class="border-b border-slate-100 last:border-b-0 ' + rowCls + '">' +
@@ -737,16 +823,17 @@
         '</div>' +
         buildYearChart(monthSummaries) +
         '<section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
-          '<h3 class="px-5 py-4 font-bold text-slate-900 border-b border-slate-100">Mês a mês em ' + selectedYear + '</h3>' +
+          '<div class="px-5 py-4 border-b border-slate-100"><h3 class="font-bold text-slate-900">Mês a mês em ' + selectedYear + '</h3>' +
+          '<p class="text-xs text-slate-500 mt-0.5">Clique no título de uma coluna para ordenar do maior para o menor; clique de novo para inverter.</p></div>' +
           '<div class="overflow-x-auto"><table class="min-w-[1300px] w-full">' +
             '<thead><tr class="bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-500">' +
-              '<th class="px-3 py-2.5">Mês</th><th class="px-3 py-2.5 text-center">Dias trab.</th>' +
-              '<th class="px-3 py-2.5 text-right">Km</th><th class="px-3 py-2.5 text-center">Horas</th>' +
-              '<th class="px-3 py-2.5 text-right">Uber</th><th class="px-3 py-2.5 text-right">99</th>' +
-              '<th class="px-3 py-2.5 text-right">inDriver</th><th class="px-3 py-2.5 text-right">Particular</th>' +
-              '<th class="px-3 py-2.5 text-right">Gorjeta</th><th class="px-3 py-2.5 text-right">Bruto</th>' +
-              '<th class="px-3 py-2.5 text-right">Combustível</th><th class="px-3 py-2.5 text-right">Depreciação</th><th class="px-3 py-2.5 text-right">Dízimo</th>' +
-              '<th class="px-3 py-2.5 text-right">Caixa líquido</th><th class="px-3 py-2.5 text-right">Média/dia trab.</th>' +
+              yearSortHeader('month','Mês') + yearSortHeader('worked','Dias trab.','text-center') +
+              yearSortHeader('km','Km','text-right') + yearSortHeader('hours','Horas','text-center') +
+              yearSortHeader('uber','Uber','text-right') + yearSortHeader('app99','99','text-right') +
+              yearSortHeader('indriver','inDriver','text-right') + yearSortHeader('particular','Particular','text-right') +
+              yearSortHeader('gorjeta','Gorjeta','text-right') + yearSortHeader('grossWithTips','Bruto','text-right') +
+              yearSortHeader('combustivel','Combustível','text-right') + yearSortHeader('depreciacao','Depreciação','text-right') + yearSortHeader('dizimo','Dízimo','text-right') +
+              yearSortHeader('net','Caixa líquido','text-right') + yearSortHeader('avgNetWorkedDay','Média/dia trab.','text-right') +
             '</tr></thead><tbody>' + rows + '</tbody>' +
             '<tfoot><tr class="bg-slatebrand-50 font-bold border-t border-slatebrand-100">' +
               '<td class="px-3 py-3 text-sm text-slate-900">Total do ano</td>' +
@@ -1496,7 +1583,8 @@
       signInWithGoogle, signOutUser, setSelectedYear, switchTab,
       openDayModal, saveDay, deleteDay, updateDayPreview, markDefaultTouched,
       openBillModal, saveBill, toggleBillPaid, deleteBill,
-      exportBackup, importBackup, importSpreadsheet, downloadMonthPdf, closeModal, runConfirm
+      exportBackup, importBackup, importSpreadsheet, downloadMonthPdf, closeModal, runConfirm,
+      setChartType, sortYearBy
     });
 
     document.getElementById('modalOverlay').addEventListener('click', (e) => {

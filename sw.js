@@ -2,7 +2,7 @@
    Cache do app shell para abrir offline. Dados do Firestore usam a
    persistência offline própria do Firebase; chamadas de API/auth não
    são cacheadas aqui. */
-const CACHE_VERSION = 'ganhos-motorista-v1';
+const CACHE_VERSION = 'ganhos-motorista-v2';
 const APP_SHELL = [
   './',
   './index.html',
